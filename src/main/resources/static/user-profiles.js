@@ -1,0 +1,299 @@
+const profileForm = document.getElementById('profileForm');
+const profileStatus = document.getElementById('profileMsg');
+const avatarFile = document.getElementById('avatarFile');
+const avatarStatus = document.getElementById('avatarStatus');
+const removeAvatar = document.getElementById('removeAvatar');
+const publicProfileDialog = document.getElementById('publicProfileDialog');
+const publicProfileBody = document.getElementById('publicProfileBody');
+const peopleSearch = document.getElementById('peopleSearch');
+const peopleStatus = document.getElementById('peopleStatus');
+const peopleResults = document.getElementById('peopleResults');
+const peoplePages = document.getElementById('peoplePages');
+const peoplePrev = document.getElementById('peoplePrev');
+const peopleNext = document.getElementById('peopleNext');
+
+const profileFields = {name:'pName', lastName:'pLast', nickname:'pNick', location:'pLocation', description:'pDescription'};
+
+function userPath(userId) {
+  return '/users/' + encodeURIComponent(userId);
+}
+
+function displayName(user) {
+  return user.nickname?.trim() || [user.name, user.lastName].filter(Boolean).join(' ').trim() || user.userID;
+}
+
+function putAvatar(container, user) {
+  const initials = document.createElement('span');
+  initials.className = 'grid h-full w-full place-items-center rounded-full bg-blue-100 font-semibold text-blue-900';
+  initials.textContent = displayName(user).split(/\s+/).slice(0, 2).map(word => [...word][0] || '').join('').toUpperCase();
+  initials.setAttribute('aria-hidden', 'true');
+  container.replaceChildren(initials);
+  if (user.hasAvatar) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.className = 'h-full w-full rounded-full object-cover';
+    image.addEventListener('error', () => {
+      if (container.firstChild === image) container.replaceChildren(initials);
+    }, {once:true});
+    container.replaceChildren(image);
+    image.src = userPath(user.userID) + '/avatar';
+  }
+}
+
+function setProfileStatus(element, message, error = false) {
+  element.textContent = message;
+  element.classList.toggle('text-red-700', error);
+  element.classList.toggle('text-green-700', !error);
+}
+
+function renderMyIdentity(user) {
+  document.getElementById('myProfileName').textContent = displayName(user);
+  document.getElementById('myProfileHandle').textContent = '@' + user.userID;
+  putAvatar(document.getElementById('myProfileAvatar'), user);
+  removeAvatar.classList.toggle('hidden', !user.hasAvatar);
+}
+
+async function loadProfile() {
+  const session = token();
+  const user = await api(userPath(currentUserID()) + '/summary');
+  if (session !== token()) return;
+  for (const [field, id] of Object.entries(profileFields)) {
+    document.getElementById(id).value = user[field] || '';
+  }
+  document.getElementById('pPassword').value = '';
+  profileStatus.textContent = '';
+  avatarStatus.textContent = '';
+  renderMyIdentity(user);
+}
+
+profileForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = profileForm.querySelector('button');
+  const password = document.getElementById('pPassword');
+  const passwordError = password.value ? validatePassword(password.value) : '';
+  if (passwordError) {
+    setProfileStatus(profileStatus, passwordError, true);
+    return;
+  }
+  const body = Object.fromEntries(Object.entries(profileFields).map(([field, id]) => [field, document.getElementById(id).value]));
+  if (password.value) body.password = password.value;
+  const session = token();
+  const path = userPath(currentUserID());
+  submit.disabled = true;
+  try {
+    await api(path, {method:'PUT', body:JSON.stringify(body)});
+    const user = await api(path + '/summary');
+    if (session !== token()) return;
+    renderMyIdentity(user);
+    password.value = '';
+    setProfileStatus(profileStatus, 'Perfil actualizado.');
+  } catch (error) {
+    if (session === token()) setProfileStatus(profileStatus, listError(error), true);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+async function updateAvatar(options, success) {
+  const session = token();
+  const path = userPath(currentUserID());
+  avatarFile.disabled = true;
+  removeAvatar.disabled = true;
+  try {
+    await api(path + '/avatar', options);
+    const user = await api(path + '/summary');
+    if (session !== token()) return;
+    renderMyIdentity(user);
+    setProfileStatus(avatarStatus, success);
+  } catch (error) {
+    if (session === token()) setProfileStatus(avatarStatus, listError(error), true);
+  } finally {
+    avatarFile.disabled = false;
+    removeAvatar.disabled = false;
+    avatarFile.value = '';
+  }
+}
+
+avatarFile.addEventListener('change', () => {
+  const file = avatarFile.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    setProfileStatus(avatarStatus, 'A foto supera os 2 MB.', true);
+    avatarFile.value = '';
+    return;
+  }
+  const body = new FormData();
+  body.append('photo', file);
+  updateAvatar({method:'PUT', body}, 'Foto de perfil actualizada.');
+});
+removeAvatar.addEventListener('click', () => updateAvatar({method:'DELETE'}, 'Foto de perfil retirada.'));
+document.getElementById('previewProfile').addEventListener('click', () => openPublicProfile(currentUserID()));
+document.getElementById('closePublicProfile').addEventListener('click', () => publicProfileDialog.close());
+
+let profileRequest = 0;
+async function openPublicProfile(userId) {
+  const request = ++profileRequest;
+  const session = token();
+  publicProfileBody.textContent = 'Cargando o perfil…';
+  if (!publicProfileDialog.open) publicProfileDialog.showModal();
+  publicProfileDialog.scrollTop = 0;
+  try {
+    const profile = await api(userPath(userId) + '/profile');
+    if (request === profileRequest && session === token() && publicProfileDialog.open) renderPublicProfile(profile);
+  } catch (error) {
+    if (request === profileRequest && session === token()) publicProfileBody.textContent = listError(error);
+  }
+}
+
+function renderPublicProfile({user, reviews, lists, likes}) {
+  publicProfileBody.innerHTML = `
+    <div class="rounded-xl bg-slate-50 p-4">
+      <div class="flex items-center gap-4">
+        <div data-avatar class="h-16 w-16 shrink-0 rounded-full bg-blue-100 text-xl"></div>
+        <div class="min-w-0">
+          <h3 class="break-words text-xl font-semibold text-slate-900">${esc(displayName(user))}</h3>
+          <p class="break-words text-sm text-slate-600">@${esc(user.userID)}${user.location ? ' · ' + esc(user.location) : ''}</p>
+        </div>
+      </div>
+      ${user.description ? '<p class="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">' + esc(user.description) + '</p>' : ''}
+    </div>`;
+  putAvatar(publicProfileBody.querySelector('[data-avatar]'), user);
+
+  const reviewItems = profileSection('Valoracións', reviews.length, 'Aínda non publicou valoracións.');
+  for (const review of reviews) {
+    const item = document.createElement('li');
+    item.className = 'rounded-xl border border-slate-200 p-3';
+    const header = document.createElement('div');
+    header.className = 'flex flex-wrap items-center justify-between gap-2';
+    if (review.bench) header.append(profileBenchButton(review.bench));
+    const mark = document.createElement('span');
+    mark.className = 'rounded-lg bg-indigo-50 px-2 py-1 text-sm font-medium text-indigo-800';
+    mark.textContent = [review.date, review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
+    header.append(mark);
+    item.append(header);
+    if (review.note) {
+      const comment = document.createElement('p');
+      comment.className = 'mt-2 whitespace-pre-wrap break-words text-sm text-slate-700';
+      comment.textContent = review.note;
+      item.append(comment);
+    }
+    reviewItems.append(item);
+  }
+
+  const listItems = profileSection('Listas', lists.length, 'Non hai listas visibles.');
+  for (const list of lists) {
+    const item = document.createElement('li');
+    const detail = document.createElement('details');
+    detail.className = 'rounded-xl border border-slate-200 p-3';
+    const title = document.createElement('summary');
+    title.className = 'cursor-pointer break-words font-medium text-blue-900';
+    title.textContent = list.name + ' · ' + (list.publicList ? 'Pública' : 'Privada') + ' · ' + list.benches.length + ' bancos';
+    detail.append(title);
+    const benches = document.createElement('ul');
+    benches.className = 'mt-2 grid gap-2 sm:grid-cols-2';
+    for (const bench of list.benches) {
+      const row = document.createElement('li');
+      row.append(profileBenchButton(bench, true));
+      benches.append(row);
+    }
+    detail.append(benches);
+    item.append(detail);
+    listItems.append(item);
+  }
+
+  const likedItems = profileSection('Gústame', likes.length, 'Aínda non marcou ningún banco.');
+  if (likes.length) likedItems.classList.add('grid', 'sm:grid-cols-2');
+  for (const bench of likes) {
+    const item = document.createElement('li');
+    item.append(profileBenchButton(bench, true));
+    likedItems.append(item);
+  }
+}
+
+function profileSection(title, count, emptyMessage) {
+  const section = document.createElement('section');
+  section.className = 'space-y-2';
+  section.innerHTML = `<h3 class="font-semibold text-slate-900">${title} <span class="text-sm font-normal text-slate-600">(${count})</span></h3>`;
+  const items = document.createElement('ul');
+  items.className = 'gap-2';
+  if (count) {
+    items.classList.add('grid');
+    section.append(items);
+  } else {
+    const empty = document.createElement('p');
+    empty.className = 'text-sm text-slate-500';
+    empty.textContent = emptyMessage;
+    section.append(empty);
+  }
+  publicProfileBody.append(section);
+  return items;
+}
+
+function profileBenchButton(bench, withPhoto = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'flex w-full items-center gap-2 rounded-lg text-left text-sm font-medium text-blue-800 hover:underline';
+  if (withPhoto) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.className = 'h-12 w-16 shrink-0 rounded-md object-cover';
+    img.addEventListener('error', () => { img.src = fallbackImg(bench.benchID); }, {once:true});
+    img.src = benchImgSrc(bench);
+    button.append(img);
+  }
+  button.append((bench.type || 'Banco') + ' #' + bench.benchID);
+  button.addEventListener('click', () => {
+    publicProfileDialog.close();
+    openBenchReviews(bench);
+  });
+  return button;
+}
+
+let currentSearchPage = 0;
+let currentSearchText = '';
+let searchRequest = 0;
+async function loadUserSearch(page, text = currentSearchText) {
+  const request = ++searchRequest;
+  const session = token();
+  currentSearchText = text;
+  peopleStatus.textContent = 'Buscando…';
+  peopleResults.replaceChildren();
+  peoplePages.classList.add('hidden');
+  try {
+    const params = new URLSearchParams({q:text, page, size:12});
+    const data = await api('/users/search?' + params);
+    if (request !== searchRequest || session !== token()) return;
+    currentSearchPage = page;
+    peopleStatus.textContent = data.content.length ? '' : 'Non se atoparon usuarios.';
+    for (const user of data.content) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left hover:border-blue-400 hover:bg-blue-50';
+      button.innerHTML = `
+        <span data-avatar class="h-12 w-12 shrink-0 rounded-full"></span>
+        <span class="min-w-0">
+          <span class="block break-words font-semibold text-slate-900">${esc(displayName(user))}</span>
+          <span class="block break-words text-sm text-slate-600">@${esc(user.userID)}</span>
+        </span>`;
+      putAvatar(button.querySelector('[data-avatar]'), user);
+      button.addEventListener('click', () => openPublicProfile(user.userID));
+      peopleResults.append(button);
+    }
+    const total = data.page?.totalPages || 0;
+    peoplePages.classList.toggle('hidden', total <= 1);
+    peoplePages.classList.toggle('flex', total > 1);
+    document.getElementById('peoplePageNumber').textContent = (page + 1) + ' / ' + total;
+    peoplePrev.disabled = page === 0;
+    peopleNext.disabled = page + 1 >= total;
+  } catch (error) {
+    if (request === searchRequest && session === token()) peopleStatus.textContent = listError(error);
+  }
+}
+
+peopleSearch.addEventListener('submit', event => {
+  event.preventDefault();
+  loadUserSearch(0, document.getElementById('peopleQuery').value.trim());
+});
+peoplePrev.addEventListener('click', () => loadUserSearch(currentSearchPage - 1));
+peopleNext.addEventListener('click', () => loadUserSearch(currentSearchPage + 1));

@@ -69,21 +69,21 @@ public class UserController {
     }
 
     @PutMapping(path = "{userID}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('USER') and #p0 == authentication.name)")
     @JsonView(User.Views.Public.class)
     public ResponseEntity<User> update(@PathVariable("userID") String userID, @RequestBody User user) {
         return ResponseEntity.ok(users.update(userID, user));
     }
 
     @PatchMapping(path = "{userID}", consumes = "application/json-patch+json", produces = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('USER') and #p0 == authentication.name)")
     @JsonView(User.Views.Public.class)
     public ResponseEntity<User> update(@PathVariable("userID") String userID, @RequestBody List<JsonPatchOperation> changes) {
         return ResponseEntity.ok(users.update(userID, changes));
     }
 
     @DeleteMapping(path = "{userID}")
-    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('USER') and #p0 == authentication.name)")
     public ResponseEntity<Void> delete(@PathVariable("userID") String userID) {
         users.delete(userID);
         return ResponseEntity.noContent().build();

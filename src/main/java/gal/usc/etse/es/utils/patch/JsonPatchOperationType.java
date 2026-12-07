@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 public enum JsonPatchOperationType {
 
     // Operaciones definidas por RFC 6902.
-    ADD, REMOVE, REPLACE, COPY, MOVE;
+    ADD, REMOVE, REPLACE, COPY, MOVE, TEST;
 
     // Convierte el texto JSON ("add", "replace"...) al valor del enum.
     @JsonCreator

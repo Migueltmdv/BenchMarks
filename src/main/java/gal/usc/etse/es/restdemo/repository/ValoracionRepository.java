@@ -4,8 +4,11 @@ import gal.usc.etse.es.restdemo.model.entity.Valoracion;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 /**
  * Acceso a valoraciones con filtros derivados por banco y por usuario.
@@ -17,5 +20,7 @@ import org.springframework.stereotype.Repository;
 public interface ValoracionRepository extends JpaRepository<Valoracion, Long> {
     Page<Valoracion> findByBenchOfReview_BenchID(Long benchId, Pageable pageable);
     Page<Valoracion> findByReviewer_UserID(String userId, Pageable pageable);
+    @EntityGraph(attributePaths = "benchOfReview")
+    List<Valoracion> findByReviewer_UserIDOrderByDateDescReviewIdDesc(String userId);
     void deleteByBenchOfReview_BenchID(Long benchId);
 }

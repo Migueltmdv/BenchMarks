@@ -2,6 +2,9 @@ package gal.usc.etse.es.restdemo.service;
 
 import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
 import gal.usc.etse.es.restdemo.model.dto.Bench;
+import gal.usc.etse.es.restdemo.model.dto.BenchCursorPage;
+import gal.usc.etse.es.restdemo.repository.BenchLikeRepository;
+import gal.usc.etse.es.restdemo.repository.BenchListRepository;
 import gal.usc.etse.es.restdemo.repository.BenchRepository;
 import gal.usc.etse.es.restdemo.repository.PhotoRepository;
 import gal.usc.etse.es.restdemo.repository.ValoracionRepository;
@@ -12,6 +15,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -28,13 +33,18 @@ import java.util.List;
 @NullMarked
 public class BenchService {
     private final BenchRepository benches;
+    private final BenchListRepository lists;
+    private final BenchLikeRepository likes;
     private final PhotoRepository photos;
     private final ValoracionRepository reviews;
     private final JsonMapper mapper;
 
     @Autowired
-    public BenchService(BenchRepository benches, PhotoRepository photos, ValoracionRepository reviews, JsonMapper mapper) {
+    public BenchService(BenchRepository benches, BenchListRepository lists, BenchLikeRepository likes,
+                        PhotoRepository photos, ValoracionRepository reviews, JsonMapper mapper) {
         this.benches = benches;
+        this.lists = lists;
+        this.likes = likes;
         this.photos = photos;
         this.reviews = reviews;
         this.mapper = mapper;
@@ -43,8 +53,10 @@ public class BenchService {
     // Alta: el cliente solo envía el id de una foto ya subida (o null).
     public Bench addBench(Bench bench) {
         gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(bench);
-        gal.usc.etse.es.restdemo.model.entity.Bench saved =
-                benches.save(gal.usc.etse.es.restdemo.model.entity.Bench.from(bench, photo));
+        var entity = gal.usc.etse.es.restdemo.model.entity.Bench.from(bench, photo);
+        entity.setBenchID(null);
+        entity.setLikes(0);
+        var saved = benches.save(entity);
         return Bench.from(saved);
     }
 
@@ -65,41 +77,62 @@ public class BenchService {
         return benches.findAll(page).map(Bench::from);
     }
 
+    public BenchCursorPage getBenchesAfter(@Nullable Long cursor, int limit) {
+        PageRequest request = PageRequest.of(0, limit, Sort.by("benchID"));
+        var result = cursor == null ? benches.findAllBy(request) : benches.findByBenchIDGreaterThan(cursor, request);
+        Slice<Bench> page = result.map(Bench::from);
+        List<Bench> data = page.getContent();
+        Long nextCursor = page.hasNext() ? data.getLast().benchID() : null;
+        return new BenchCursorPage(data, nextCursor);
+    }
+
     public Bench getBench(Long id) throws BenchNotFoundException {
         return benches.findById(id).map(Bench::from).orElseThrow(() -> new BenchNotFoundException(id));
     }
 
     // Edición parcial: entidad -> DTO -> JSON -> aplicar parche -> DTO -> entidad.
+    @Transactional
     public Bench updateBench(Long id, List<JsonPatchOperation> changes) throws BenchNotFoundException {
-        gal.usc.etse.es.restdemo.model.entity.Bench current =
-                benches.findById(id).orElseThrow(() -> new BenchNotFoundException(id));
+        var current = lockBench(id);
         Bench bench = Bench.from(current);
         JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(bench, JsonNode.class));
         Bench updated = mapper.convertValue(patched, Bench.class);
-        gal.usc.etse.es.restdemo.model.entity.Bench entity = gal.usc.etse.es.restdemo.model.entity.Bench.from(updated);
-        entity.setBenchID(id);
+        current.setType(updated.type());
+        current.setCords(updated.cords());
         gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(updated);
-        entity.setPhoto(photo != null ? photo : current.getPhoto());
-        return Bench.from(benches.save(entity));
+        if (photo != null) {
+            current.setPhoto(photo);
+        }
+        return Bench.from(current);
     }
 
-    // Like simple: incrementa el contador (no registra quién votó).
-    public Bench likeBench(Long id) throws BenchNotFoundException {
-        gal.usc.etse.es.restdemo.model.entity.Bench entity =
-                benches.findById(id).orElseThrow(() -> new BenchNotFoundException(id));
-        entity.setLikes((entity.getLikes() == null ? 0 : entity.getLikes()) + 1);
-        return Bench.from(benches.save(entity));
+    @Transactional
+    public Bench likeBench(Long id, String userId) throws BenchNotFoundException {
+        var entity = lockBench(id);
+        if (likes.register(id, userId) == 1) {
+            entity.setLikes((entity.getLikes() == null ? 0 : entity.getLikes()) + 1);
+        }
+        return Bench.from(entity);
+    }
+
+    public List<Long> getLikedBenchIds(String userId) {
+        return likes.findBenchIdsByUser(userId);
+    }
+
+    private gal.usc.etse.es.restdemo.model.entity.Bench lockBench(Long id) throws BenchNotFoundException {
+        benches.lockById(id).orElseThrow(() -> new BenchNotFoundException(id));
+        return benches.findById(id).orElseThrow(() -> new BenchNotFoundException(id));
     }
 
     // El modelo no tiene lados inversos con cascade, así que el borrado
     // se hace a mano y dentro de una transacción para no dejar FKs huérfanas.
     @Transactional
     public void deleteBench(Long id) throws BenchNotFoundException {
-        gal.usc.etse.es.restdemo.model.entity.Bench bench =
-                benches.findById(id).orElseThrow(() -> new BenchNotFoundException(id));
+        var bench = lockBench(id);
 
         // Borra primero las filas que referencian al banco para no violar las claves foráneas.
         reviews.deleteByBenchOfReview_BenchID(id);
+        lists.removeBenchReferences(id);
         benches.deleteFavoritesByBenchId(id);
         benches.deleteLikesByBenchId(id);
         benches.delete(bench);

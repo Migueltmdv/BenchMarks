@@ -54,6 +54,9 @@ public class User implements UserDetails {
             inverseJoinColumns = @JoinColumn(name = "bench_id"))
     private Set<Bench> favoriteBenches = new HashSet<>();
 
+    @Column(length = 500)
+    private String description;
+
     public static User from(gal.usc.etse.es.restdemo.model.dto.User user, org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
         if (user == null) return null;
         return new User(
@@ -135,6 +138,8 @@ public class User implements UserDetails {
     }
 
     public String getUserID() { return userID; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
     public User setUserID(String userID) { this.userID = userID; return this; }
 
     public String getName() { return name; }

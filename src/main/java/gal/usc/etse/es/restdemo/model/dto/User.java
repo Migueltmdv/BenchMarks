@@ -33,6 +33,9 @@ public record User (
         
         @JsonView(Views.Public.class)
         String location,
+
+        @JsonView(Views.Public.class)
+        String description,
         
         @JsonView(Views.Private.class)
         String password,
@@ -48,6 +51,7 @@ public record User (
                 user.getNickname(),
                 user.getBirthday(),
                 user.getLocation(),
+                user.getDescription(),
                 user.getPassword(),
                 user.getRoles() == null ? Set.of() : user.getRoles().stream().map(Role::getRolename).collect(Collectors.toSet())
         );

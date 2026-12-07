@@ -1,0 +1,13 @@
+<!--
+  partials/favorites.html
+  -----------------------
+  Contido da pestana "Favoritos". app.js mete este anaco en #favoritesContent.
+
+  Cando se abre a pestana, app.js chama a loadFavorites() (benches.js),
+  que pide GET /benches/favorites e debuxa as tarxetas en #favoriteGrid.
+-->
+
+<div class="bg-white shadow rounded-xl p-4">
+  <h2 class="font-semibold mb-3">Os meus bancos favoritos ⭐</h2>
+  <div id="favoriteGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+</div>

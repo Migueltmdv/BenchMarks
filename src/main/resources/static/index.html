@@ -74,9 +74,11 @@
         <button id="logoutBtn" class="bg-slate-800 text-white px-4 py-2 rounded hover:bg-black">Pechar sesión</button>
       </header>
 
-      <nav class="flex gap-2 mb-6">
+      <nav class="flex flex-wrap gap-2 mb-6">
         <button class="tabBtn bg-blue-600 text-white px-4 py-2 rounded" data-tab="benches">Bancos</button>
         <button class="tabBtn bg-slate-200 px-4 py-2 rounded" data-tab="favorites">Favoritos ⭐</button>
+        <button class="tabBtn bg-slate-200 px-4 py-2 rounded" data-tab="lists">Listas</button>
+        <button class="tabBtn bg-slate-200 px-4 py-2 rounded" data-tab="people">Usuarios</button>
         <button class="tabBtn bg-slate-200 px-4 py-2 rounded" data-tab="profile">Perfil</button>
       </nav>
 
@@ -108,21 +110,119 @@
         </div>
       </div>
 
-      <!-- Profile -->
-      <div id="profileTab" class="tabContent hidden space-y-4">
-        <div class="bg-white shadow rounded-xl p-4">
-          <h2 class="font-semibold mb-3">Editar perfil</h2>
-          <form id="profileForm" class="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <input id="pName" class="border rounded px-3 py-2" placeholder="Nome">
-            <input id="pLast" class="border rounded px-3 py-2" placeholder="Apelidos">
-            <input id="pNick" class="border rounded px-3 py-2" placeholder="Nickname">
-            <input id="pLocation" class="border rounded px-3 py-2" placeholder="Localización">
-            <input id="pPassword" type="password" class="border rounded px-3 py-2" placeholder="Nova contrasinal (opcional)">
-            <button class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Gardar</button>
-          </form>
-          <div id="profileMsg" class="mt-2 text-sm"></div>
-        </div>
+      <div id="listsTab" class="tabContent hidden space-y-4">
+        <section class="bg-white shadow rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="font-semibold">As miñas listas</h2>
+            <button type="button" id="newListBtn" class="bg-blue-600 text-white px-3 py-2 rounded">Nova lista</button>
+          </div>
+          <div id="myLists" class="grid md:grid-cols-2 gap-3"></div>
+        </section>
+        <section class="bg-white shadow rounded-xl p-4">
+          <h2 class="font-semibold mb-4">Listas públicas</h2>
+          <div id="publicLists" class="grid md:grid-cols-2 gap-3"></div>
+        </section>
+        <p id="listsStatus" role="status" class="text-sm"></p>
       </div>
+
+      <dialog id="benchListDialog" aria-labelledby="benchListDialogTitle" class="m-auto w-[min(90vw,28rem)] rounded-2xl shadow-2xl p-5 backdrop:bg-black/50">
+        <h2 id="benchListDialogTitle" class="text-lg font-semibold mb-4"></h2>
+        <form id="benchListForm" class="grid gap-3">
+          <label id="existingListField" class="grid gap-1">
+            <span>Lista</span>
+            <select id="existingList" class="border rounded px-3 py-2"></select>
+          </label>
+          <div id="listDetailsFields" class="grid gap-3">
+            <label class="grid gap-1">
+              <span>Nome da lista</span>
+              <input id="benchListName" maxlength="100" class="border rounded px-3 py-2" required>
+            </label>
+            <label class="grid gap-1">
+              <span>Visibilidade</span>
+              <select id="benchListVisibility" class="border rounded px-3 py-2">
+                <option value="private">Privada</option>
+                <option value="public">Pública</option>
+              </select>
+            </label>
+          </div>
+          <p id="benchListDialogError" role="alert" class="text-sm text-red-700"></p>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="closeBenchListDialog" class="bg-slate-100 px-3 py-2 rounded">Cancelar</button>
+            <button type="submit" class="bg-blue-600 text-white px-3 py-2 rounded">Gardar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <section id="peopleTab" class="tabContent hidden space-y-4">
+        <div class="rounded-2xl bg-white p-5 shadow-sm sm:p-7">
+          <h2 class="mb-4 text-2xl font-semibold text-slate-900">Buscar usuarios</h2>
+          <form id="peopleSearch" class="flex flex-wrap gap-2">
+            <label for="peopleQuery" class="sr-only">Nome, alcume ou usuario</label>
+            <input id="peopleQuery" type="search" maxlength="100" placeholder="Nome, alcume ou usuario"
+                   class="min-w-[12rem] flex-1 rounded-xl border border-slate-300 px-4 py-2.5">
+            <button class="rounded-xl bg-blue-700 px-5 py-2.5 font-medium text-white hover:bg-blue-800">Buscar</button>
+          </form>
+          <p id="peopleStatus" role="status" class="mt-4 text-sm text-slate-600"></p>
+          <div id="peopleResults" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
+          <div id="peoplePages" class="mt-4 hidden items-center justify-between gap-3">
+            <button type="button" id="peoplePrev" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
+            <span id="peoplePageNumber" class="text-sm text-slate-600"></span>
+            <button type="button" id="peopleNext" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="profileTab" class="tabContent hidden">
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <header class="flex flex-wrap items-center gap-5 bg-gradient-to-br from-slate-950 to-blue-900 p-6 text-white sm:p-8">
+            <div id="myProfileAvatar" class="h-24 w-24 shrink-0 rounded-full bg-white/10 ring-4 ring-white/20"></div>
+            <div class="min-w-0 flex-1">
+              <h2 id="myProfileName" class="break-words text-2xl font-semibold sm:text-3xl">Perfil</h2>
+              <p id="myProfileHandle" class="break-words text-sm text-blue-200"></p>
+            </div>
+            <button type="button" id="previewProfile" class="rounded-xl border border-white/40 px-4 py-2 text-sm font-medium hover:bg-white/10">Ver o meu perfil</button>
+          </header>
+          <div class="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_16rem]">
+            <form id="profileForm" class="space-y-4">
+              <h3 class="text-lg font-semibold">Editar perfil</h3>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <label class="grid gap-1 text-sm font-medium">Nome<input id="pName" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Apelidos<input id="pLast" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Alcume<input id="pNick" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Localización<input id="pLocation" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Sobre min
+                  <textarea id="pDescription" maxlength="500" rows="3" class="rounded-lg border px-3 py-2" placeholder="Conta algo sobre ti"></textarea>
+                </label>
+                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Nova contrasinal (opcional)
+                  <input id="pPassword" type="password" autocomplete="new-password" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
+                  <span id="profilePasswordHelp" class="text-xs font-normal text-slate-500">Mínimo 8 caracteres, unha maiúscula e un número.</span>
+                </label>
+              </div>
+              <button class="rounded-xl bg-blue-700 px-5 py-2.5 font-medium text-white hover:bg-blue-800">Gardar cambios</button>
+              <p id="profileMsg" role="status" class="text-sm"></p>
+            </form>
+            <div class="self-start rounded-xl bg-slate-50 p-4">
+              <h3 class="font-semibold">Foto de perfil</h3>
+              <p id="avatarHelp" class="mt-1 text-sm text-slate-600">JPG ou PNG, ata 2 MB e 2048 × 2048 píxeles.</p>
+              <label class="mt-3 block text-sm font-medium">Escolle unha foto
+                <input id="avatarFile" type="file" accept="image/jpeg,image/png" aria-describedby="avatarHelp"
+                       class="mt-1 block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:text-blue-900">
+              </label>
+              <button type="button" id="removeAvatar" class="mt-3 hidden text-sm font-medium text-red-700 hover:underline">Quitar foto</button>
+              <p id="avatarStatus" role="status" class="mt-2 text-sm"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <dialog id="publicProfileDialog" aria-labelledby="publicProfileTitle"
+              class="m-auto max-h-[88vh] w-[min(94vw,48rem)] overflow-y-auto rounded-2xl shadow-2xl backdrop:bg-slate-950/60">
+        <header class="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-3">
+          <h2 id="publicProfileTitle" class="font-semibold text-slate-900">Perfil</h2>
+          <button type="button" id="closePublicProfile" class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200">Pechar</button>
+        </header>
+        <div id="publicProfileBody" class="space-y-5 p-5"></div>
+      </dialog>
 
       <div id="msg" class="mt-4 text-sm text-red-600"></div>
     </section>
@@ -165,8 +265,18 @@ function currentRoles(){
 function isAdmin(){
   return currentRoles().some(r=>r==='ADMIN' || r==='ROLE_ADMIN');
 }
+
+// Validación de contrasinal: mínimo 8 caracteres, unha maiúscula e un número
+function validatePassword(pw){
+  const errors=[];
+  if(pw.length<8) errors.push('mínimo 8 caracteres');
+  if(!/[A-Z]/.test(pw)) errors.push('polo menos unha maiúscula');
+  if(!/[0-9]/.test(pw)) errors.push('polo menos un número');
+  return errors.length ? 'A contrasinal debe ter: '+errors.join(', ')+'.' : '';
+}
+
 async function api(path, options={}){
-  const headers = Object.assign({'Content-Type':'application/json'}, options.headers||{});
+  const headers = {...(options.body instanceof FormData ? {} : {'Content-Type':'application/json'}), ...options.headers};
   if(token()) headers.Authorization = 'Bearer '+token();
   const r = await fetch(API+path, Object.assign(options,{headers}));
   if(!r.ok){
@@ -209,11 +319,21 @@ function showRegisterForm(){
 document.getElementById('tabLogin').addEventListener('click', showLoginForm);
 document.getElementById('tabRegister').addEventListener('click', showRegisterForm);
 
+// Aviso en vivo da contrasinal no rexistro
+document.getElementById('rPassword').addEventListener('input', (e)=>{
+  const hint=document.getElementById('rPasswordHint');
+  const err=validatePassword(e.target.value);
+  hint.textContent = err || 'Contrasinal válida ✓';
+  hint.className = 'text-xs mt-1 ' + (err ? 'text-red-600' : 'text-green-600');
+});
+
 document.getElementById('registerForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
   const u=document.getElementById('rUsername').value.trim();
   const n=document.getElementById('rName').value.trim();
   const p=document.getElementById('rPassword').value;
+  const pwErr=validatePassword(p);
+  if(pwErr){ document.getElementById('loginMsg').textContent=pwErr; return; }
   try{
     const r=await fetch(API+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:u,name:n,password:p})});
     if(!r.ok){ let txt=''; try{txt=await r.text();}catch(e){} throw new Error(txt||'Non se puido crear a conta'); }
@@ -233,6 +353,8 @@ document.getElementById('logoutBtn').addEventListener('click', async ()=>{
 });
 
 function showLogin(){
+  const profileDialog = document.getElementById('publicProfileDialog');
+  if (profileDialog.open) profileDialog.close();
   document.getElementById('loginView').classList.remove('hidden');
   document.getElementById('appView').classList.add('hidden');
 }
@@ -241,6 +363,8 @@ function showApp(user){
   document.getElementById('appView').classList.remove('hidden');
   document.getElementById('whoami').textContent='Usuario: '+user+(isAdmin()?' · admin':'');
   loadAll();
+  if(!document.getElementById('listsTab').classList.contains('hidden')) loadLists();
+  if(!document.getElementById('peopleTab').classList.contains('hidden')) loadUserSearch(0);
 }
 
 // Tabs
@@ -252,6 +376,9 @@ document.querySelectorAll('.tabBtn').forEach(btn=>{
     document.querySelectorAll('.tabContent').forEach(c=>c.classList.add('hidden'));
     document.getElementById(tab+'Tab').classList.remove('hidden');
     if(tab==='favorites') loadFavorites();
+    if(tab==='lists') loadLists();
+    if(tab==='people') loadUserSearch(0);
+    if(tab==='profile') loadProfile().catch(error => msg(error.message));
   });
 });
 
@@ -271,8 +398,10 @@ function benchImgSrc(b){ return b.photo && b.photo.photoID ? '/photos/'+b.photo.
 function esc(value){ return String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 async function loadBenches(){
-  await fetchFavoriteIds();
-  const data=await api('/benches?size=200&sort=-likes');
+  const [data, likedIds] = await Promise.all([
+    api('/benches?size=200&sort=-likes'), api('/benches/liked'), fetchFavoriteIds()
+  ]);
+  const liked = new Set(likedIds);
   const items=data.content||data;
   const grid=document.getElementById('benchGrid');
   grid.innerHTML='';
@@ -288,18 +417,31 @@ async function loadBenches(){
           <span class="text-sm text-slate-500">${esc(b.cords)}</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button class="likeBtn bg-pink-100 text-pink-700 px-3 py-1 rounded hover:bg-pink-200 text-sm">❤ ${b.likes??0}</button>
+          <button type="button" class="likeBtn bg-pink-100 text-pink-700 px-3 py-1 rounded hover:bg-pink-200 disabled:bg-pink-200 text-sm"
+                  aria-label="${liked.has(b.benchID) ? 'Xa che gusta este banco' : 'Gústame este banco'}" ${liked.has(b.benchID) ? 'disabled' : ''}>❤ ${b.likes??0}</button>
           <button class="favBtn ${isFav ? 'bg-amber-400 text-white' : 'bg-slate-200 text-slate-700'} px-3 py-1 rounded text-sm hover:opacity-80">
             ${isFav ? '⭐ Gardado' : '☆ Gardar'}
           </button>
           <button class="revBtn bg-indigo-100 text-indigo-700 px-3 py-1 rounded hover:bg-indigo-200 text-sm">Valoracións</button>
+          <button type="button" class="listBtn bg-blue-100 text-blue-800 px-3 py-1 rounded text-sm">Engadir a unha lista</button>
         </div>
         ${isAdmin() ? '<div class="flex justify-end"><button class="delBtn text-red-600 text-sm">Borrar</button></div>' : ''}
       </div>`;
     card.querySelector('img').addEventListener('click', ()=>openBenchReviews(b));
     card.querySelector('.revBtn').addEventListener('click', ()=>openBenchReviews(b));
-    card.querySelector('.likeBtn').addEventListener('click', async ()=>{
-      try{ await api('/benches/'+b.benchID+'/like',{method:'POST'}); loadBenches(); }catch(e){ msg(e.message); }
+    card.querySelector('.listBtn').addEventListener('click', ()=>openListDialog({benchId:b.benchID}));
+    card.querySelector('.likeBtn').addEventListener('click', async event=>{
+      const button = event.currentTarget;
+      button.disabled = true;
+      try{
+        const updated = await api('/benches/'+b.benchID+'/like',{method:'POST'});
+        button.textContent = '❤ ' + updated.likes;
+        button.setAttribute('aria-label', 'Xa che gusta este banco');
+        await loadBenches();
+      }catch(e){
+        if (button.getAttribute('aria-label') !== 'Xa che gusta este banco') button.disabled = false;
+        msg(e.message);
+      }
     });
     card.querySelector('.favBtn').addEventListener('click', async ()=>{
       try{
@@ -345,12 +487,14 @@ async function loadFavorites(){
             <span class="text-pink-600 text-sm font-medium">❤ ${b.likes??0} likes</span>
             <div class="flex gap-2">
               <button class="favRevBtn bg-indigo-100 text-indigo-700 px-3 py-1 rounded text-sm hover:bg-indigo-200">Valoracións</button>
+              <button type="button" class="listBtn bg-blue-100 text-blue-800 px-3 py-1 rounded text-sm">Engadir a unha lista</button>
               <button class="removeFavBtn bg-red-100 text-red-700 px-3 py-1 rounded text-sm hover:bg-red-200">Quitar</button>
             </div>
           </div>
         </div>`;
       card.querySelector('img').addEventListener('click', ()=>openBenchReviews(b));
       card.querySelector('.favRevBtn').addEventListener('click', ()=>openBenchReviews(b));
+      card.querySelector('.listBtn').addEventListener('click', ()=>openListDialog({benchId:b.benchID}));
       card.querySelector('.removeFavBtn').addEventListener('click', async ()=>{
         await api('/benches/'+b.benchID+'/favorite',{method:'DELETE'});
         loadFavorites();
@@ -390,7 +534,7 @@ async function loadBenchReviews(){
       el.innerHTML=`
         <div class="flex items-start justify-between gap-3">
           <div>
-            <p class="font-semibold">@${esc(u.userID||'descoñecido')}${nombre?' <span class="font-normal text-slate-500">· '+esc(nombre)+'</span>':''}</p>
+            <p class="font-semibold">${u.userID ? '<button type="button" class="reviewAuthor text-blue-800 hover:underline">@'+esc(u.userID)+'</button>' : '@descoñecido'}${nombre?' <span class="font-normal text-slate-500">· '+esc(nombre)+'</span>':''}</p>
             <p class="text-xs text-slate-500">${esc(r.date||'')}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -399,6 +543,7 @@ async function loadBenchReviews(){
           </div>
         </div>
         ${r.note?'<p class="mt-2 text-slate-700">'+esc(r.note)+'</p>':''}`;
+      el.querySelector('.reviewAuthor')?.addEventListener('click', () => openPublicProfile(u.userID));
       const delBtn=el.querySelector('.delReviewBtn');
       if(delBtn) delBtn.addEventListener('click', async ()=>{
         if(!confirm('Borrar a valoración #'+r.reviewId+'?')) return;
@@ -474,7 +619,6 @@ document.getElementById('reviewForm').addEventListener('submit', async(e)=>{
   if(!currentBench) return;
   try{
     await api('/valoraciones',{method:'POST',body:JSON.stringify({
-      reviewer:{userID:currentUserID()},
       benchOfReview:{benchID:currentBench.benchID},
       mark:Number(document.getElementById('reviewMark').value),
       note:document.getElementById('reviewNote').value
@@ -486,25 +630,11 @@ document.getElementById('reviewForm').addEventListener('submit', async(e)=>{
   }catch(err){ msg(err.message); }
 });
 
-async function loadProfile(){
-  const sub=currentUserID();
-  const u=await api('/users/'+sub);
-  document.getElementById('pName').value=u.name||'';
-  document.getElementById('pLast').value=u.lastName||'';
-  document.getElementById('pNick').value=u.nickname||'';
-  document.getElementById('pLocation').value=u.location||'';
-  document.getElementById('profileForm').onsubmit=async(ev)=>{
-    ev.preventDefault();
-    const body={userID:sub,name:document.getElementById('pName').value,lastName:document.getElementById('pLast').value,nickname:document.getElementById('pNick').value,location:document.getElementById('pLocation').value};
-    const pw=document.getElementById('pPassword').value;
-    if(pw) body.password=pw;
-    await api('/users/'+sub,{method:'PUT',body:JSON.stringify(body)});
-    document.getElementById('profileMsg').textContent='Perfil actualizado'; document.getElementById('profileMsg').className='mt-2 text-sm text-green-600';
-  };
-}
-
 async function loadAll(){
-  try{ await loadBenches(); await loadProfile(); }
+  try{
+    await loadBenches();
+    if(!document.getElementById('profileTab').classList.contains('hidden')) await loadProfile();
+  }
   catch(e){ msg(e.message); if(e.message.includes('401')){ clearToken(); showLogin(); } }
 }
 
@@ -512,5 +642,7 @@ async function loadAll(){
 clearToken();
 showLogin();
 </script>
+<script src="/bench-lists.js" defer></script>
+<script src="/user-profiles.js" defer></script>
 </body>
 </html>

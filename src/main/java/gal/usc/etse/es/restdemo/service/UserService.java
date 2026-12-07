@@ -5,20 +5,26 @@ import gal.usc.etse.es.restdemo.exception.DuplicateUserException;
 import gal.usc.etse.es.restdemo.model.dto.Bench;
 import gal.usc.etse.es.restdemo.model.dto.User;
 import gal.usc.etse.es.restdemo.model.entity.Role;
+import gal.usc.etse.es.restdemo.repository.BenchListRepository;
+import gal.usc.etse.es.restdemo.repository.BenchLikeRepository;
+import gal.usc.etse.es.restdemo.repository.UserAvatarRepository;
 import gal.usc.etse.es.restdemo.repository.BenchRepository;
 import gal.usc.etse.es.restdemo.repository.RoleRepository;
 import gal.usc.etse.es.restdemo.repository.UserRepository;
 import gal.usc.etse.es.utils.patch.JsonPatch;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -38,14 +44,22 @@ public class UserService implements UserDetailsService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final BenchRepository benchRepository;
+    private final BenchListRepository lists;
+    private final BenchLikeRepository likes;
+    private final UserAvatarRepository avatars;
     private final PasswordEncoder passwordEncoder;
     private final JsonMapper mapper;
 
     @Autowired
-    public UserService(UserRepository userRepository, RoleRepository roleRepository, BenchRepository benchRepository, PasswordEncoder passwordEncoder, JsonMapper mapper) {
+    public UserService(UserRepository userRepository, RoleRepository roleRepository, BenchRepository benchRepository,
+                       BenchListRepository lists, BenchLikeRepository likes, UserAvatarRepository avatars,
+                       PasswordEncoder passwordEncoder, JsonMapper mapper) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.benchRepository = benchRepository;
+        this.lists = lists;
+        this.likes = likes;
+        this.avatars = avatars;
         this.passwordEncoder = passwordEncoder;
         this.mapper = mapper;
     }
@@ -94,6 +108,7 @@ public class UserService implements UserDetailsService {
         if (changes.nickname() != null) db.setNickname(changes.nickname());
         if (changes.birthday() != null) db.setBirthday(changes.birthday());
         if (changes.location() != null) db.setLocation(changes.location());
+        if (changes.description() != null) setDescription(db, changes.description());
         if (changes.password() != null && !changes.password().isBlank()) {
             db.setPassword(passwordEncoder.encode(changes.password()));
         }
@@ -106,9 +121,6 @@ public class UserService implements UserDetailsService {
         JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(user, JsonNode.class));
         User updated = mapper.convertValue(patched, User.class);
         gal.usc.etse.es.restdemo.model.entity.User db = loadUserByUsername(userID);
-        // preserve userID
-        updated = new User(userID, updated.name(), updated.lastName(), updated.nickname(), updated.birthday(), updated.location(),
-                updated.password(), updated.roles());
         if (updated.password() != null && !updated.password().isBlank() && !updated.password().equals(user.password())) {
             db.setPassword(passwordEncoder.encode(updated.password()));
         }
@@ -117,11 +129,27 @@ public class UserService implements UserDetailsService {
         if (updated.nickname() != null) db.setNickname(updated.nickname());
         if (updated.birthday() != null) db.setBirthday(updated.birthday());
         if (updated.location() != null) db.setLocation(updated.location());
+        setDescription(db, updated.description());
         return User.from(userRepository.save(db));
     }
 
+    private void setDescription(gal.usc.etse.es.restdemo.model.entity.User user, @Nullable String description) {
+        String value = description == null ? "" : description.strip();
+        if (value.length() > 500) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A descrición admite ata 500 caracteres");
+        }
+        user.setDescription(value.isEmpty() ? null : value);
+    }
+
+    @Transactional
     public void delete(String userID) {
-        userRepository.findByUserID(userID).ifPresent(userRepository::delete);
+        userRepository.findByUserID(userID).ifPresent(user -> {
+            lists.removeUserSaves(userID);
+            lists.deleteByOwner_UserID(userID);
+            likes.removeUserVotes(userID);
+            avatars.deleteById(userID);
+            userRepository.delete(user);
+        });
     }
 
     // --- Bancos favoritos del usuario autenticado ---

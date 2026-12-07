@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,8 +47,8 @@ public class ValoracionService {
     }
 
     // Alta: resuelve las entidades referenciadas y crea la foto si viene suelta.
-    public Valoracion addValoracion(Valoracion dto) {
-        User reviewer = users.findByUserID(dto.reviewer().userID()).orElseThrow();
+    public Valoracion addValoracion(Valoracion dto, String userId) {
+        User reviewer = users.findByUserID(userId).orElseThrow();
         Bench bench = benches.findById(dto.benchOfReview().benchID()).orElseThrow();
         Photo photo = null;
         if (dto.photo() != null && dto.photo().photoID() != null) {
@@ -79,11 +80,14 @@ public class ValoracionService {
     }
 
     // PATCH: solo se permite modificar nota, comentario y fecha.
-    public Valoracion updateValoracion(Long id, List<JsonPatchOperation> changes) throws ValoracionNotFoundException {
-        Valoracion review = reviews.findById(id).map(Valoracion::from).orElseThrow(() -> new ValoracionNotFoundException(id));
+    public Valoracion updateValoracion(Long id, List<JsonPatchOperation> changes, String userId, boolean admin) throws ValoracionNotFoundException {
+        var entity = reviews.findById(id).orElseThrow(() -> new ValoracionNotFoundException(id));
+        if (!admin && !userId.equals(entity.getReviewer().getUserID())) {
+            throw new AccessDeniedException("Só o autor pode editar esta valoración");
+        }
+        Valoracion review = Valoracion.from(entity);
         JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(review, JsonNode.class));
         Valoracion updated = mapper.convertValue(patched, Valoracion.class);
-        gal.usc.etse.es.restdemo.model.entity.Valoracion entity = reviews.findById(id).orElseThrow(() -> new ValoracionNotFoundException(id));
         if (updated.mark() != null) entity.setMark(updated.mark());
         if (updated.note() != null) entity.setNote(updated.note());
         if (updated.date() != null) entity.setDate(updated.date());

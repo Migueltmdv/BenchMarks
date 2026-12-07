@@ -1,0 +1,29 @@
+<!--
+  partials/benches.html
+  ---------------------
+  Contido da pestana "Bancos": formulario de alta e listado.
+  app.js mete este anaco dentro de #benchesContent.
+
+  O listado (#benchGrid) éncheo benches.js coa resposta de GET /benches.
+  Os eventos destes elementos enlázanse en benches.js -> initBenches(),
+  que se chama DESPOIS de que app.js inxecte este HTML.
+-->
+
+<div class="bg-white shadow rounded-xl p-4">
+  <h2 class="font-semibold mb-3">Engadir banco</h2>
+  <form id="benchForm" class="flex flex-wrap gap-2 items-start">
+    <input id="benchCords" class="border rounded px-3 py-2 flex-1" placeholder="Coordenadas (lat,lon)" required>
+    <input id="benchType" class="border rounded px-3 py-2 flex-1" placeholder="Tipo" required>
+    <label class="flex flex-col text-sm text-slate-600">
+      <span class="mb-1">Foto do dispositivo</span>
+      <input id="benchPhoto" type="file" accept="image/*" class="border rounded px-3 py-1.5 bg-slate-50">
+    </label>
+    <img id="benchPhotoPreview" class="hidden w-16 h-16 object-cover rounded border" alt="Previsualización">
+    <button class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Engadir</button>
+  </form>
+</div>
+
+<div class="bg-white shadow rounded-xl p-4">
+  <h2 class="font-semibold mb-3">Listado (ordenado por likes)</h2>
+  <div id="benchGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+</div>

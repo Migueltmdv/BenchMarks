@@ -43,6 +43,7 @@ public class SecurityConfiguration {
                                 .requestMatchers("/*.js", "/*.css", "/*.html", "/*.png", "/*.ico", "/assets/**").permitAll()
                                 .requestMatchers("/img/**").permitAll()              // imágenes de demostración
                                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/photos/*/image").permitAll()
+                                .requestMatchers(org.springframework.http.HttpMethod.GET, "/users/*/avatar").permitAll()
                                 // --- Todo lo demás requiere usuario autenticado ---
                                 .anyRequest().authenticated()
                 )

@@ -1,5 +1,7 @@
 package gal.usc.etse.es.restdemo.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.time.LocalDate;
 
 /**
@@ -9,7 +11,8 @@ import java.time.LocalDate;
  */
 public record Valoracion (
         Long reviewId,
-        User reviewer, // Reutilizamos el DTO de User que creamos antes
+        @JsonIgnoreProperties({"password", "roles"})
+        User reviewer,
         Bench benchOfReview,
         Photo photo,
         LocalDate date,

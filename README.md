@@ -14,8 +14,7 @@ API REST para valorar bancos públicos: bancos, valoraciones, fotos y usuarios, 
 ./gradlew bootRun        # en Windows: gradlew.bat bootRun
 ```
 
-Al arrancar se levantan los contenedores y se cargan los datos de prueba (`src/main/resources/sql`).
-La base de datos se reinicia con esos datos en cada arranque.
+Al arrancar se levantan los contenedores. Los datos de prueba de `src/main/resources/sql` se cargan una vez por base de datos.
 
 ## Usar la API
 
@@ -29,9 +28,34 @@ La base de datos se reinicia con esos datos en cada arranque.
 | Recurso | Rutas |
 |---|---|
 | Autenticación | `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout` |
-| Bancos | `/benches`, `/benches/{id}`, `POST /benches/{id}/like` |
+| Bancos | `/benches`, `/benches/cursor`, `/benches/{id}`, `POST /benches/{id}/like` |
+| Listas | `/bench-lists`, `/bench-lists/{id}`, `/bench-lists/mine`, `/bench-lists/saved`, `/bench-lists/public` |
 | Valoraciones | `/valoraciones`, `/valoraciones/{id}` |
 | Fotos | `/photos`, `/photos/{id}` |
-| Usuarios | `/users`, `/users/{id}` |
+| Usuarios | `/users`, `/users/{id}`, `/users/search`, `/users/{id}/profile`, `/users/{id}/avatar` |
 
 Las modificaciones parciales (`PATCH`) usan JSON Patch (`Content-Type: application/json-patch+json`).
+
+### Paginación por cursor de bancos
+
+`GET /benches/cursor?limit=20` devuelve los primeros bancos por `benchID` ascendente en `data`.
+Si quedan resultados, usa el `nextCursor` de la respuesta en la siguiente petición, por ejemplo
+`GET /benches/cursor?limit=20&cursor=42`. Al llegar al final, `nextCursor` vale `null`.
+El límite admite de 1 a 100 bancos y su valor por defecto es 20.
+
+### Listas de bancos
+
+Las cuentas de prueba `user` y `admin` empiezan con una lista pública, una privada y la lista pública de la otra cuenta guardada.
+
+- `POST /bench-lists` crea una lista con `{"name":"Bancos con vistas","publicList":true}`. Incluye `benchId` para crearla con un banco.
+- `PUT /bench-lists/{id}/benches/{benchId}` añade un banco a una lista propia. `DELETE` en la misma ruta lo quita.
+- `PUT /bench-lists/{id}/saved` guarda una referencia a la lista pública de otro usuario. `DELETE` en la misma ruta quita la referencia.
+- `PATCH /bench-lists/{id}` permite al propietario editar el nombre y la visibilidad con `Content-Type: application/json-patch+json`. Por ejemplo, `[{"op":"replace","path":"/publicList","value":false}]` la hace privada y elimina las referencias guardadas por otros usuarios.
+- `DELETE /bench-lists/{id}` elimina una lista propia.
+
+### Usuarios y «me gusta»
+
+- `POST /benches/{id}/like` registra un voto por cuenta. Repetir la petición devuelve el banco sin sumar otro voto. `GET /benches/liked` devuelve los IDs votados por la cuenta activa.
+- `GET /users/search?q=nome&page=0&size=12` busca por usuario, alcume, nombre o apellidos.
+- `GET /users/{id}/profile` muestra la ficha, las valoraciones, las listas visibles y los bancos que le gustan a esa cuenta. Las listas privadas solo se incluyen en el perfil propio.
+- `PUT /users/{id}` permite editar la descripción. Para subir la foto, usa `PUT /users/{id}/avatar` con un campo multipart `photo` (JPG o PNG, hasta 2 MB y 2048 × 2048). `DELETE /users/{id}/avatar` retira la foto.

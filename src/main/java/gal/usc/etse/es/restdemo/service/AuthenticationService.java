@@ -99,7 +99,7 @@ public class AuthenticationService {
 
         // 4. El DTO transporta el token en el campo password; el controller
         //    lo copia a la cabecera Authorization y no lo serializa.
-        return new User(user.userID(), null, null, null, null, null, token, new HashSet<>(roles));
+        return new User(user.userID(), null, null, null, null, null, null, token, new HashSet<>(roles));
     }
 
     public User login(String refreshToken) throws InvalidRefreshTokenException {

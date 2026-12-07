@@ -13,9 +13,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
 
+import java.security.Principal;
 import java.util.List;
 
 /**
@@ -57,8 +59,8 @@ public class ValoracionController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
     @JsonView(User.Views.Public.class)
-    public ResponseEntity<Valoracion> add(@RequestBody @Valid Valoracion review) {
-        Valoracion created = reviews.addValoracion(review);
+    public ResponseEntity<Valoracion> add(@RequestBody @Valid Valoracion review, Principal principal) {
+        Valoracion created = reviews.addValoracion(review, principal.getName());
         return ResponseEntity.created(MvcUriComponentsBuilder.fromMethodName(ValoracionController.class, "get", created.reviewId()).build().toUri())
                 .body(created);
     }
@@ -66,8 +68,10 @@ public class ValoracionController {
     @PatchMapping(path = "{id}", consumes = "application/json-patch+json", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
     @JsonView(User.Views.Public.class)
-    public ResponseEntity<Valoracion> update(@PathVariable("id") Long id, @RequestBody List<JsonPatchOperation> changes) throws ValoracionNotFoundException {
-        return ResponseEntity.ok(reviews.updateValoracion(id, changes));
+    public ResponseEntity<Valoracion> update(@PathVariable("id") Long id, @RequestBody List<JsonPatchOperation> changes,
+                                              Authentication authentication) throws ValoracionNotFoundException {
+        boolean admin = authentication.getAuthorities().stream().anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority()));
+        return ResponseEntity.ok(reviews.updateValoracion(id, changes, authentication.getName(), admin));
     }
 
     // Solo un ADMIN puede borrar valoraciones.

@@ -1,20 +1,40 @@
 package gal.usc.etse.es.restdemo.repository;
 
 import gal.usc.etse.es.restdemo.model.entity.BenchLike;
+import gal.usc.etse.es.restdemo.model.entity.Bench;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-/**
- * Acceso a datos de 'me gusta' por usuario.
- * Incluye una consulta JPQL de conteo, aunque hoy el like se gestiona
- * con el contador Bench.likes.
- */
+import java.util.List;
+
 @Repository
 @NullMarked
 public interface BenchLikeRepository extends JpaRepository<BenchLike, Long> {
-    @Query("select count(bl) from BenchLike bl where bl.bench.benchID = :benchId and bl.user.userID = :userId")
-    long countByBenchIdAndUserId(@Param("benchId") Long benchId, @Param("userId") String userId);
+    @Modifying
+    @Query(value = """
+            insert into bench_likes(bench_id, user_id) values (:benchId, :userId)
+            on conflict (bench_id, user_id) do nothing
+            """, nativeQuery = true)
+    int register(@Param("benchId") Long benchId, @Param("userId") String userId);
+
+    @Query("select vote.bench.benchID from BenchLike vote where vote.user.userID = :userId")
+    List<Long> findBenchIdsByUser(@Param("userId") String userId);
+
+    @Query("""
+            select bench from BenchLike vote join vote.bench bench left join fetch bench.photo
+            where vote.user.userID = :userId order by vote.benchLikeID desc
+            """)
+    List<Bench> findBenchesByUser(@Param("userId") String userId);
+
+    @Modifying
+    @Query(value = """
+            with removed as (delete from bench_likes where user_id = :userId returning bench_id)
+            update benches set likes = greatest(0, coalesce(likes, 0) - 1)
+            where bench_id in (select bench_id from removed)
+            """, nativeQuery = true)
+    void removeUserVotes(@Param("userId") String userId);
 }

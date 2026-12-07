@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 /**
  * Registro de un 'me gusta' de un usuario concreto a un banco.
  * La restricción única (bench_id, user_id) impide votar dos veces.
- * Actualmente no se usa: el like real es el contador Bench.likes.
  */
 @Entity
 @Table(name = "bench_likes", uniqueConstraints = @UniqueConstraint(name = "uk_bench_likes_bench_user", columnNames = {"bench_id", "user_id"}))

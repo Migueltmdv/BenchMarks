@@ -2,11 +2,15 @@ package gal.usc.etse.es.restdemo.controller;
 
 import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
 import gal.usc.etse.es.restdemo.model.dto.Bench;
+import gal.usc.etse.es.restdemo.model.dto.BenchCursorPage;
 import gal.usc.etse.es.restdemo.service.BenchService;
 import gal.usc.etse.es.restdemo.service.UserService;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -51,6 +55,15 @@ public class BenchController {
     ) {
         return ResponseEntity.ok(benches.getBenches(type, q, PageRequest.of(page, pagesize,
                 Sort.by(sort.stream().map(key -> key.startsWith("-") ? Sort.Order.desc(key.substring(1)) : Sort.Order.asc(key)).toList()))));
+    }
+
+    @GetMapping(path = "cursor", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    public BenchCursorPage getWithCursor(
+            @RequestParam(value = "cursor", required = false) @Nullable Long cursor,
+            @RequestParam(value = "limit", defaultValue = "20") @Min(1) @Max(100) int limit
+    ) {
+        return benches.getBenchesAfter(cursor, limit);
     }
 
     // --- Favoritos del usuario autenticado (Principal = sub del JWT) ---
@@ -100,8 +113,14 @@ public class BenchController {
 
     @PostMapping(path = "{id}/like", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
-    public ResponseEntity<Bench> like(@PathVariable("id") Long id) throws BenchNotFoundException {
-        return ResponseEntity.ok(benches.likeBench(id));
+    public ResponseEntity<Bench> like(@PathVariable("id") Long id, Principal principal) throws BenchNotFoundException {
+        return ResponseEntity.ok(benches.likeBench(id, principal.getName()));
+    }
+
+    @GetMapping(path = "liked", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    public List<Long> liked(Principal principal) {
+        return benches.getLikedBenchIds(principal.getName());
     }
 
     // Solo un ADMIN puede borrar un banco (el botón del frontend también se oculta).

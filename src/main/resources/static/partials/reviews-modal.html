@@ -1,0 +1,32 @@
+<!--
+  partials/reviews-modal.html
+  ---------------------------
+  Modal (ventá flotante) coas valoracións dun banco.
+  app.js mete este anaco en #reviewsModalHost, fóra de appView para que
+  poida abrirse desde calquera pestana.
+
+  reviews.js controla: abrir (openBenchReviews), cargar (loadBenchReviews),
+  enviar unha valoración e pechar (closeReviewsModal).
+  'hidden' + 'flex' son as clases que alternan a visibilidade.
+-->
+
+<div id="reviewsModal" class="hidden fixed inset-0 bg-black/50 items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col">
+    <header class="flex items-center justify-between p-4 border-b">
+      <h3 id="reviewsModalTitle" class="font-semibold text-lg"></h3>
+      <button id="closeReviewsModal" class="text-slate-400 hover:text-slate-800 text-2xl leading-none">&times;</button>
+    </header>
+
+    <!-- Formulario para engadir unha valoración (nota 0-10 e comentario). -->
+    <div class="p-4 border-b bg-slate-50">
+      <form id="reviewForm" class="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <input id="reviewMark" type="number" min="0" max="10" class="border rounded px-3 py-2" placeholder="Nota (0-10)" required>
+        <input id="reviewNote" class="border rounded px-3 py-2 md:col-span-2" placeholder="Comentario">
+        <button class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 md:col-span-3">Enviar valoración</button>
+      </form>
+    </div>
+
+    <!-- Aquí reviews.js debuxa a lista de valoracións do banco. -->
+    <div id="reviewsModalBody" class="p-4 overflow-y-auto space-y-3"></div>
+  </div>
+</div>
