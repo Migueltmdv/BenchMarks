@@ -54,6 +54,16 @@ public class User implements UserDetails {
             inverseJoinColumns = @JoinColumn(name = "bench_id"))
     private Set<Bench> favoriteBenches = new HashSet<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "bench_list_saves",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "list_id"),
+            indexes = {
+                    @Index(name = "idx_bench_list_saves_user_id", columnList = "user_id"),
+                    @Index(name = "idx_bench_list_saves_list_id", columnList = "list_id")
+            })
+    private Set<BenchList> savedLists = new HashSet<>();
+
     @Column(length = 500)
     private String description;
 

@@ -24,7 +24,7 @@ function displayName(user) {
 
 function putAvatar(container, user) {
   const initials = document.createElement('span');
-  initials.className = 'grid h-full w-full place-items-center rounded-full bg-blue-100 font-semibold text-blue-900';
+  initials.className = 'grid h-full w-full place-items-center rounded-full bg-emerald-100 font-semibold text-emerald-950';
   initials.textContent = displayName(user).split(/\s+/).slice(0, 2).map(word => [...word][0] || '').join('').toUpperCase();
   initials.setAttribute('aria-hidden', 'true');
   container.replaceChildren(initials);
@@ -149,7 +149,7 @@ function renderPublicProfile({user, reviews, lists, likes}) {
   publicProfileBody.innerHTML = `
     <div class="rounded-xl bg-slate-50 p-4">
       <div class="flex items-center gap-4">
-        <div data-avatar class="h-16 w-16 shrink-0 rounded-full bg-blue-100 text-xl"></div>
+        <div data-avatar class="h-16 w-16 shrink-0 rounded-full bg-emerald-100 text-xl"></div>
         <div class="min-w-0">
           <h3 class="break-words text-xl font-semibold text-slate-900">${esc(displayName(user))}</h3>
           <p class="break-words text-sm text-slate-600">@${esc(user.userID)}${user.location ? ' · ' + esc(user.location) : ''}</p>
@@ -167,7 +167,7 @@ function renderPublicProfile({user, reviews, lists, likes}) {
     header.className = 'flex flex-wrap items-center justify-between gap-2';
     if (review.bench) header.append(profileBenchButton(review.bench));
     const mark = document.createElement('span');
-    mark.className = 'rounded-lg bg-indigo-50 px-2 py-1 text-sm font-medium text-indigo-800';
+    mark.className = 'rounded-lg bg-emerald-50 px-2 py-1 text-sm font-medium text-emerald-950';
     mark.textContent = [review.date, review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
     header.append(mark);
     item.append(header);
@@ -186,7 +186,7 @@ function renderPublicProfile({user, reviews, lists, likes}) {
     const detail = document.createElement('details');
     detail.className = 'rounded-xl border border-slate-200 p-3';
     const title = document.createElement('summary');
-    title.className = 'cursor-pointer break-words font-medium text-blue-900';
+    title.className = 'cursor-pointer break-words font-medium text-emerald-950';
     title.textContent = list.name + ' · ' + (list.publicList ? 'Pública' : 'Privada') + ' · ' + list.benches.length + ' bancos';
     detail.append(title);
     const benches = document.createElement('ul');
@@ -232,7 +232,7 @@ function profileSection(title, count, emptyMessage) {
 function profileBenchButton(bench, withPhoto = false) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'flex w-full items-center gap-2 rounded-lg text-left text-sm font-medium text-blue-800 hover:underline';
+  button.className = 'flex w-full items-center gap-2 rounded-lg text-left text-sm font-medium text-emerald-950 hover:underline';
   if (withPhoto) {
     const img = document.createElement('img');
     img.alt = '';
@@ -269,7 +269,7 @@ async function loadUserSearch(page, text = currentSearchText) {
     for (const user of data.content) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left hover:border-blue-400 hover:bg-blue-50';
+      button.className = 'flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-emerald-400 hover:bg-emerald-50';
       button.innerHTML = `
         <span data-avatar class="h-12 w-12 shrink-0 rounded-full"></span>
         <span class="min-w-0">

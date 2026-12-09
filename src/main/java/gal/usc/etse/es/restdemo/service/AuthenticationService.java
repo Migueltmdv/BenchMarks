@@ -87,7 +87,6 @@ public class AuthenticationService {
                 .toList();
 
         // 3. Se construye y firma el JWT (15 minutos por defecto).
-        //    El subject es el userID y el claim "roles" viaja dentro del token.
         String token = Jwts.builder()
                 .subject(auth.getName())
                 .issuedAt(Date.from(Instant.now()))

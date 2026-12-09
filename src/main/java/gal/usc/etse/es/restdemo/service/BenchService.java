@@ -68,6 +68,13 @@ public class BenchService {
 
     // Listado con búsqueda libre (q), filtro por tipo o sin filtros.
     public Page<Bench> getBenches(@Nullable String type, @Nullable String q, PageRequest page) {
+        if (page.getSort().equals(Sort.by(Sort.Order.desc("reviews")))) {
+            return benches.findByMostReviews(
+                    type == null || type.isBlank() ? "" : type,
+                    q == null || q.isBlank() ? "" : q,
+                    page.withSort(Sort.unsorted())
+            ).map(Bench::from);
+        }
         if (q != null && !q.isBlank()) {
             return benches.findByTypeContainingIgnoreCaseOrCordsContainingIgnoreCase(q, q, page).map(Bench::from);
         }

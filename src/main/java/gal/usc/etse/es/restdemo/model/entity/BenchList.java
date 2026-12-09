@@ -28,12 +28,6 @@ public class BenchList {
             inverseJoinColumns = @JoinColumn(name = "bench_id"))
     private Set<Bench> benches = new HashSet<>();
 
-    @ManyToMany
-    @JoinTable(name = "bench_list_saves",
-            joinColumns = @JoinColumn(name = "list_id"),
-            inverseJoinColumns = @JoinColumn(name = "user_id"))
-    private Set<User> savedBy = new HashSet<>();
-
     protected BenchList() { }
 
     public BenchList(User owner, String name, boolean publicList) {
@@ -47,13 +41,8 @@ public class BenchList {
     public String getName() { return name; }
     public boolean isPublicList() { return publicList; }
     public Set<Bench> getBenches() { return benches; }
-    public Set<User> getSavedBy() { return savedBy; }
-
     public void update(String name, boolean publicList) {
         this.name = name;
-        if (this.publicList && !publicList) {
-            savedBy.clear();
-        }
         this.publicList = publicList;
     }
 }

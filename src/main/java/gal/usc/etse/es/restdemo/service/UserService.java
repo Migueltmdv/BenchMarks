@@ -144,8 +144,10 @@ public class UserService implements UserDetailsService {
     @Transactional
     public void delete(String userID) {
         userRepository.findByUserID(userID).ifPresent(user -> {
-            lists.removeUserSaves(userID);
-            lists.deleteByOwner_UserID(userID);
+            for (var list : lists.findOwnedForUpdate(userID)) {
+                lists.removeListSaves(list.getId());
+                lists.delete(list);
+            }
             likes.removeUserVotes(userID);
             avatars.deleteById(userID);
             userRepository.delete(user);

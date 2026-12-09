@@ -49,7 +49,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
     return;
   }
   for (const {list, kind} of entries) {
-    const color = {own: 'bg-blue-50 border-blue-200', saved: 'bg-violet-50 border-violet-200', public: 'bg-slate-50 border-slate-200'};
+    const color = {own: 'bg-white border-emerald-200', saved: 'bg-emerald-50 border-emerald-200', public: 'bg-white border-slate-200'};
     const label = {own: 'Propia', saved: 'Gardada', public: 'Pública'};
     const details = document.createElement('details');
     details.className = 'rounded-xl border p-3 ' + color[kind];
@@ -61,7 +61,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
         <span class="ml-1 text-xs text-slate-600">${label[kind]} · ${list.benches.length} bancos</span>
       </summary>
       <p class="mt-2 text-sm text-slate-600">${kind === 'own' ? (list.publicList ? 'Pública' : 'Privada') :
-        'De <button type="button" class="listOwner font-medium text-blue-800 hover:underline">@' + esc(list.ownerId) + '</button>'}</p>
+        'De <button type="button" class="listOwner font-medium text-emerald-950 hover:underline">@' + esc(list.ownerId) + '</button>'}</p>
       <ul class="mt-3 grid grid-cols-2 gap-3"></ul>
       <div class="mt-3 flex flex-wrap gap-2" data-list-actions></div>`;
     const items = details.querySelector('ul');
@@ -72,7 +72,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
       const label = (bench.type || 'Banco') + ' #' + bench.benchID;
       const photoButton = document.createElement('button');
       photoButton.type = 'button';
-      photoButton.className = 'block w-full text-left text-sm text-blue-800 hover:underline';
+      photoButton.className = 'block w-full text-left text-sm text-emerald-950 hover:underline';
       photoButton.setAttribute('aria-label', 'Ver valoracións de ' + label);
       photoButton.addEventListener('click', () => openBenchReviews(bench));
       const photo = document.createElement('img');
@@ -118,7 +118,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
 function listButton(container, label, action) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'rounded bg-white px-2 py-1 text-sm text-blue-800 hover:underline';
+  button.className = 'rounded bg-white px-2 py-1 text-sm text-emerald-950 hover:underline';
   button.textContent = label;
   button.addEventListener('click', () => action(button));
   container.append(button);

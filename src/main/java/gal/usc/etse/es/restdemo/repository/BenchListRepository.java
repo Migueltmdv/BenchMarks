@@ -22,13 +22,15 @@ public interface BenchListRepository extends JpaRepository<BenchList, Long> {
     @EntityGraph(attributePaths = "benches")
     List<BenchList> findByPublicListTrueOrderByIdDesc();
 
-    void deleteByOwner_UserID(String ownerId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select lists from BenchList lists where lists.owner.userID = :ownerId order by lists.id")
+    List<BenchList> findOwnedForUpdate(@Param("ownerId") String ownerId);
 
     @EntityGraph(attributePaths = "benches")
     @Query("""
             select lists from BenchList lists
             where lists.publicList = true and lists.id in (
-                select saved.id from BenchList saved join saved.savedBy subscriber
+                select saved.id from User subscriber join subscriber.savedLists saved
                 where subscriber.userID = :userId
             )
             order by lists.id desc
@@ -44,6 +46,17 @@ public interface BenchListRepository extends JpaRepository<BenchList, Long> {
     void removeBenchReferences(@Param("id") Long id);
 
     @Modifying
-    @Query(value = "delete from bench_list_saves where user_id = :id", nativeQuery = true)
-    void removeUserSaves(@Param("id") String id);
+    @Query(value = """
+            insert into bench_list_saves(user_id, list_id) values (:userId, :listId)
+            on conflict (user_id, list_id) do nothing
+            """, nativeQuery = true)
+    void addSave(@Param("userId") String userId, @Param("listId") Long listId);
+
+    @Modifying
+    @Query(value = "delete from bench_list_saves where user_id = :userId and list_id = :listId", nativeQuery = true)
+    void removeSave(@Param("userId") String userId, @Param("listId") Long listId);
+
+    @Modifying
+    @Query(value = "delete from bench_list_saves where list_id = :listId", nativeQuery = true)
+    void removeListSaves(@Param("listId") Long listId);
 }

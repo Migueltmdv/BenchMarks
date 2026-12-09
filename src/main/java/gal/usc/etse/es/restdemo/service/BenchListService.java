@@ -87,12 +87,18 @@ public class BenchListService {
         if (!name.isString() || name.asString().isBlank() || name.asString().length() > 100 || !visibility.isBoolean()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nome ou visibilidade da lista non válidos");
         }
-        list.update(name.asString().strip(), visibility.asBoolean());
+        boolean publicList = visibility.asBoolean();
+        if (list.isPublicList() && !publicList) {
+            lists.removeListSaves(id);
+        }
+        list.update(name.asString().strip(), publicList);
         return view(list);
     }
 
     public void delete(Long id, String userId) {
-        lists.delete(ownForUpdate(id, userId));
+        BenchList list = ownForUpdate(id, userId);
+        lists.removeListSaves(id);
+        lists.delete(list);
     }
 
     public void addBench(Long id, String userId, Long benchId) throws BenchNotFoundException {
@@ -114,14 +120,11 @@ public class BenchListService {
         if (isOwner(list, userId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A lista xa é túa");
         }
-        if (list.getSavedBy().stream().noneMatch(user -> userId.equals(user.getUserID()))) {
-            list.getSavedBy().add(users.loadUserByUsername(userId));
-        }
+        lists.addSave(userId, id);
     }
 
     public void unsave(Long id, String userId) {
-        lists.findForUpdate(id).ifPresent(list ->
-                list.getSavedBy().removeIf(user -> userId.equals(user.getUserID())));
+        lists.findForUpdate(id).ifPresent(list -> lists.removeSave(userId, id));
     }
 
     private boolean metadataField(JsonPointer path) {

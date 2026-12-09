@@ -25,6 +25,19 @@ public interface BenchRepository extends JpaRepository<Bench, Long> {
     Page<Bench> findByTypeContainingIgnoreCase(String type, Pageable pageable);
     Page<Bench> findByTypeContainingIgnoreCaseOrCordsContainingIgnoreCase(String type, String cords, Pageable pageable);
 
+    String REVIEW_SORT_FILTER = """
+            from benches b
+            where (:q <> '' and (strpos(lower(b.type), lower(:q)) > 0
+                                 or strpos(lower(b.cords), lower(:q)) > 0))
+               or (:q = '' and (:type = '' or strpos(lower(b.type), lower(:type)) > 0))
+            """;
+
+    @Query(value = "select b.* " + REVIEW_SORT_FILTER + """
+            order by (select count(*) from valoraciones v where v.bench_id = b.bench_id) desc,
+                     b.bench_id desc
+            """, countQuery = "select count(*) " + REVIEW_SORT_FILTER, nativeQuery = true)
+    Page<Bench> findByMostReviews(@Param("type") String type, @Param("q") String q, Pageable pageable);
+
     Slice<Bench> findAllBy(Pageable pageable);
     Slice<Bench> findByBenchIDGreaterThan(Long after, Pageable pageable);
 
