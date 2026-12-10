@@ -14,6 +14,7 @@ import jakarta.validation.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.data.core.PropertyReferenceException;
@@ -41,11 +42,13 @@ import org.springframework.web.bind.MissingRequestCookieException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -162,7 +165,7 @@ public class ErrorController extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ErrorResponse handle(ConstraintViolationException ex) {
         Map<String, String> errors = new TreeMap<>();
-        ex.getConstraintViolations().forEach(v -> errors.putIfAbsent(v.getPropertyPath().toString(), v.getMessage()));
+        ex.getConstraintViolations().forEach(v -> errors.merge(v.getPropertyPath().toString(), v.getMessage(), ErrorController::join));
         ProblemDetail error = problem(HttpStatus.BAD_REQUEST, "validation", "Os datos enviados non son válidos");
         error.setProperty("errors", errors);
         return ErrorResponse.builder(ex, error).build();
@@ -213,8 +216,8 @@ public class ErrorController extends ResponseEntityExceptionHandler {
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers,
                                                                             HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new TreeMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(e -> errors.putIfAbsent(e.getField(), e.getDefaultMessage()));
-        ex.getBindingResult().getGlobalErrors().forEach(e -> errors.putIfAbsent(e.getObjectName(), e.getDefaultMessage()));
+        ex.getBindingResult().getFieldErrors().forEach(e -> errors.merge(e.getField(), String.valueOf(e.getDefaultMessage()), ErrorController::join));
+        ex.getBindingResult().getGlobalErrors().forEach(e -> errors.merge(e.getObjectName(), String.valueOf(e.getDefaultMessage()), ErrorController::join));
         ProblemDetail body = problem(status, "validation", "Os datos enviados non son válidos");
         body.setProperty("errors", errors);
         return handleExceptionInternal(ex, body, headers, status, request);
@@ -225,8 +228,11 @@ public class ErrorController extends ResponseEntityExceptionHandler {
                                                                                       HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new TreeMap<>();
         ex.getParameterValidationResults().forEach(result -> {
-            String name = result.getMethodParameter().getParameterName();
-            result.getResolvableErrors().forEach(error -> errors.putIfAbsent(name == null ? "param" : name, error.getDefaultMessage()));
+            // Nombre del parámetro tal y como lo envía el cliente (?size=...), no el de Java.
+            var param = result.getMethodParameter();
+            RequestParam requestParam = param.getParameterAnnotation(RequestParam.class);
+            String name = requestParam != null && !requestParam.value().isEmpty() ? requestParam.value() : param.getParameterName();
+            result.getResolvableErrors().forEach(error -> errors.merge(name == null ? "param" : name, String.valueOf(error.getDefaultMessage()), ErrorController::join));
         });
         ProblemDetail body = problem(status, "validation", "Os parámetros da petición non son válidos");
         body.setProperty("errors", errors);
@@ -236,6 +242,9 @@ public class ErrorController extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body, HttpHeaders headers,
                                                                      HttpStatusCode statusCode, WebRequest request) {
+        if (body == null && ex instanceof ErrorResponse errorResponse) {
+            body = errorResponse.updateAndGetBody(getMessageSource(), LocaleContextHolder.getLocale());
+        }
         if (body instanceof ProblemDetail problem && (problem.getType() == null || "about:blank".equals(problem.getType().toString()))) {
             String detail = switch (ex) {
                 case HttpMessageNotReadableException e -> "O corpo da petición falta ou non é JSON válido";
@@ -243,6 +252,7 @@ public class ErrorController extends ResponseEntityExceptionHandler {
                 case MissingServletRequestParameterException e -> "Falta o parámetro '" + e.getParameterName() + "'";
                 case MissingRequestHeaderException e -> "Falta a cabeceira '" + e.getHeaderName() + "'";
                 case MissingRequestCookieException e -> "Falta a cookie '" + e.getCookieName() + "'";
+                case MissingServletRequestPartException e -> "Falta a parte '" + e.getRequestPartName() + "' do formulario";
                 case HttpRequestMethodNotSupportedException e -> "O método " + e.getMethod() + " non está permitido neste recurso";
                 case HttpMediaTypeNotSupportedException e -> "Tipo de contido non soportado";
                 case HttpMediaTypeNotAcceptableException e -> "Non se pode xerar a resposta no formato pedido";
@@ -268,6 +278,11 @@ public class ErrorController extends ResponseEntityExceptionHandler {
             log.error("Erro interno", ex);
         }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    // Varios errores del mismo campo se muestran juntos, sin repetir.
+    private static String join(String first, String second) {
+        return first.contains(second) ? first : first + ". " + second;
     }
 
     private static String genericDetail(HttpStatusCode status) {

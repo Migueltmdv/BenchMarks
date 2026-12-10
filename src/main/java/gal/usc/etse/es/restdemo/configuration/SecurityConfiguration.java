@@ -61,7 +61,7 @@ public class SecurityConfiguration {
                                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                                 .requestMatchers("/", "/index.html", "/favicon.*").permitAll()
                                 .requestMatchers("/*.js", "/*.css", "/*.html", "/*.png", "/*.ico", "/assets/**").permitAll()
-                                .requestMatchers("/partials/**", "/img/**").permitAll() // fragmentos e imágenes de demostración
+                                .requestMatchers("/img/**").permitAll()              // imágenes de demostración
                                 .requestMatchers(HttpMethod.GET, "/photos/*/image").permitAll()
                                 .requestMatchers(HttpMethod.GET, "/users/*/avatar").permitAll()
                                 // --- Todo lo demás requiere usuario autenticado ---

@@ -90,5 +90,6 @@ public class BenchListController {
         return ResponseEntity.noContent().build();
     }
 
-    public record CreateList(@NotBlank @Size(max = 100) String name, Boolean publicList, Long benchId) { }
+    public record CreateList(@NotBlank(message = "Indica un nome para a lista") @Size(max = 100, message = "O nome admite ata 100 caracteres") String name,
+                             Boolean publicList, Long benchId) { }
 }
