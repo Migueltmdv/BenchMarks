@@ -3,15 +3,15 @@ package gal.usc.etse.es.restdemo.configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.util.ResourceUtils;
 
-import java.io.FileInputStream;
+import java.io.InputStream;
 import java.security.KeyPair;
 import java.security.KeyStore;
 import java.security.PrivateKey;
@@ -21,6 +21,8 @@ import java.security.PrivateKey;
  * - PasswordEncoder: codifica y valida contraseñas ({noop}, {bcrypt}...).
  * - AuthenticationManager: valida usuario/contraseña con UserDetailsService.
  * - KeyPair: par de claves RSA leído de keys.p12 para firmar y verificar JWT.
+ *   El almacén se lee como stream, así que funciona tanto desde el classpath
+ *   (también dentro del jar) como desde un fichero externo (file:/ruta/keys.p12).
  */
 @Configuration
 public class AuthenticationConfiguration {
@@ -47,14 +49,17 @@ public class AuthenticationConfiguration {
 	}
 
     @Bean
-    public KeyPair jwtSignatureKeys(){
-        try {
+    public KeyPair jwtSignatureKeys(ResourceLoader resourceLoader){
+        try (InputStream keystore = resourceLoader.getResource(ksLocation).getInputStream()) {
             KeyStore ks = KeyStore.getInstance("PKCS12");
-            ks.load(new FileInputStream(ResourceUtils.getFile(ksLocation)), ksPassword.toCharArray());
+            ks.load(keystore, ksPassword.toCharArray());
 
+            if (ks.getCertificate(keyName) == null) {
+                throw new IllegalStateException("O almacén de claves non contén a clave '" + keyName + "'");
+            }
             return new KeyPair(ks.getCertificate(keyName).getPublicKey(), (PrivateKey)ks.getKey(keyName, keyPassword.toCharArray()));
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            throw new IllegalStateException("Non se puido cargar o almacén de claves JWT de " + ksLocation, e);
         }
     }
 }
