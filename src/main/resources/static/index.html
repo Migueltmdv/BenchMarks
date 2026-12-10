@@ -23,33 +23,35 @@
           <form id="loginForm" class="space-y-4">
             <div>
               <label for="username">Usuario</label>
-              <input id="username" autocomplete="username" required>
+              <input id="username" name="userID" autocomplete="username" required>
             </div>
             <div>
               <label for="password">Contrasinal</label>
               <input id="password" type="password" autocomplete="current-password" required>
             </div>
-            <button class="primary-button">Entrar</button>
+            <button type="submit" class="primary-button">Entrar</button>
           </form>
 
           <form id="registerForm" class="space-y-4 hidden">
             <div>
               <label for="rUsername">Usuario</label>
-              <input id="rUsername" autocomplete="username" required>
+              <input id="rUsername" name="userID" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]+"
+                     data-pattern-message="Usa só letras sen til, números, punto, guión ou guión baixo." aria-describedby="rUsernameHint" required>
+              <p id="rUsernameHint" class="mt-2 text-xs text-slate-600">De 3 a 30 caracteres: letras, números, «.», «_» ou «-».</p>
             </div>
             <div>
               <label for="rName">Nome</label>
-              <input id="rName" autocomplete="given-name" required>
+              <input id="rName" name="name" autocomplete="given-name" maxlength="60" required>
             </div>
             <div>
               <label for="rPassword">Contrasinal</label>
-              <input id="rPassword" type="password" autocomplete="new-password" aria-describedby="rPasswordHint" required>
+              <input id="rPassword" name="password" type="password" autocomplete="new-password" maxlength="100" aria-describedby="rPasswordHint" required>
               <p id="rPasswordHint" class="mt-2 text-xs text-slate-600">Mínimo 8 caracteres, unha maiúscula e un número.</p>
             </div>
-            <button class="primary-button">Crear conta</button>
+            <button type="submit" class="primary-button">Crear conta</button>
           </form>
 
-          <div id="loginMsg" role="status" class="mt-4 text-sm text-red-600"></div>
+          <div id="loginMsg" role="status" class="mt-4 text-sm"></div>
         </div>
       </div>
       <div class="auth-brand">
@@ -98,7 +100,7 @@
           <label class="sort-control">
             Ordenar por
             <select id="benchSort">
-              <option value="-likes,-benchID">Máis me gusta</option>
+              <option value="-likes,-benchID">Máis populares</option>
               <option value="-benchID">Máis recentes</option>
               <option value="-reviews">Máis valoracións</option>
             </select>
@@ -107,21 +109,30 @@
         <details id="addBenchPanel" class="add-bench-panel">
           <summary class="quiet-button">Engadir banco</summary>
           <form id="benchForm" class="flex flex-wrap gap-2 items-start">
-            <input id="benchCords" class="border rounded px-3 py-2 flex-1" aria-label="Coordenadas (latitude, lonxitude)" placeholder="Coordenadas (lat, lon)" required>
-            <input id="benchType" class="border rounded px-3 py-2 flex-1" aria-label="Tipo de banco" placeholder="Tipo de banco" required>
-            <label class="flex flex-col text-sm text-slate-600">
-              <span class="mb-1">Foto do dispositivo</span>
-              <input id="benchPhoto" type="file" accept="image/*" class="border rounded px-3 py-1.5 bg-slate-50">
+            <label class="flex flex-col flex-1 text-sm text-slate-600">
+              <span class="mb-1">Coordenadas (latitude, lonxitude)</span>
+              <input id="benchCords" name="cords" class="border rounded px-3 py-2" placeholder="42.8805, -8.5460" inputmode="decimal" autocomplete="off" required>
             </label>
-            <img id="benchPhotoPreview" class="hidden w-16 h-16 object-cover rounded border" alt="Previsualización">
-            <button class="primary-button">Engadir</button>
+            <label class="flex flex-col flex-1 text-sm text-slate-600">
+              <span class="mb-1">Tipo de banco</span>
+              <input id="benchType" name="type" class="border rounded px-3 py-2" placeholder="Madeira, pedra, metal…" maxlength="50" required>
+            </label>
+            <label class="flex flex-col text-sm text-slate-600">
+              <span class="mb-1">Foto (opcional): JPG ou PNG ata 2 MB</span>
+              <input id="benchPhoto" type="file" accept="image/jpeg,image/png" class="border rounded px-3 py-1.5 bg-slate-50">
+            </label>
+            <img id="benchPhotoPreview" class="hidden w-16 h-16 object-cover rounded border" alt="Previsualización da foto">
+            <button type="submit" class="primary-button">Engadir</button>
+            <p id="benchFormMsg" role="status" class="status-line w-full text-sm"></p>
           </form>
         </details>
+        <p id="benchStatus" role="status" class="status-line mb-4 text-sm text-slate-600"></p>
         <div id="benchGrid" class="bench-grid"></div>
       </main>
       <!-- Favorites Tab -->
       <div id="favoritesTab" class="tabContent hidden space-y-4">
         <div class="catalog-heading"><h1 class="display-title">Favoritos</h1></div>
+        <p id="favoriteStatus" role="status" class="status-line text-sm text-slate-600"></p>
         <div id="favoriteGrid" class="bench-grid"></div>
       </div>
 
@@ -130,6 +141,7 @@
           <h1 class="display-title">Listas</h1>
           <button type="button" id="newListBtn" class="primary-button">Nova lista</button>
         </div>
+        <p id="listsStatus" role="status" class="status-line text-sm"></p>
         <section class="site-panel">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 class="font-semibold">As miñas listas</h2>
@@ -140,7 +152,6 @@
           <h2 class="font-semibold mb-4">Listas públicas</h2>
           <div id="publicLists" class="grid md:grid-cols-2 gap-3"></div>
         </section>
-        <p id="listsStatus" role="status" class="text-sm"></p>
       </div>
 
       <dialog id="benchListDialog" aria-labelledby="benchListDialogTitle" class="m-auto w-[min(90vw,28rem)] rounded-2xl shadow-2xl p-5 backdrop:bg-black/50">
@@ -153,7 +164,7 @@
           <div id="listDetailsFields" class="grid gap-3">
             <label class="grid gap-1">
               <span>Nome da lista</span>
-              <input id="benchListName" maxlength="100" class="border rounded px-3 py-2" required>
+              <input id="benchListName" name="name" maxlength="100" class="border rounded px-3 py-2" required>
             </label>
             <label class="grid gap-1">
               <span>Visibilidade</span>
@@ -205,20 +216,20 @@
             <form id="profileForm" class="space-y-4">
               <h3 class="text-lg font-semibold">Editar perfil</h3>
               <div class="grid gap-4 sm:grid-cols-2">
-                <label class="grid gap-1 text-sm font-medium">Nome<input id="pName" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium">Apelidos<input id="pLast" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium">Alcume<input id="pNick" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium">Localización<input id="pLocation" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Nome<input id="pName" name="name" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Apelidos<input id="pLast" name="lastName" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Alcume<input id="pNick" name="nickname" class="rounded-lg border px-3 py-2"></label>
+                <label class="grid gap-1 text-sm font-medium">Localización<input id="pLocation" name="location" class="rounded-lg border px-3 py-2"></label>
                 <label class="grid gap-1 text-sm font-medium sm:col-span-2">Sobre min
-                  <textarea id="pDescription" maxlength="500" rows="3" class="rounded-lg border px-3 py-2" placeholder="Conta algo sobre ti"></textarea>
+                  <textarea id="pDescription" name="description" maxlength="500" rows="3" class="rounded-lg border px-3 py-2" placeholder="Conta algo sobre ti"></textarea>
                 </label>
-                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Nova contrasinal (opcional)
-                  <input id="pPassword" type="password" autocomplete="new-password" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
+                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Novo contrasinal (opcional)
+                  <input id="pPassword" name="password" type="password" autocomplete="new-password" maxlength="100" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
                   <span id="profilePasswordHelp" class="text-xs font-normal text-slate-500">Mínimo 8 caracteres, unha maiúscula e un número.</span>
                 </label>
               </div>
-              <button class="primary-button">Gardar cambios</button>
-              <p id="profileMsg" role="status" class="text-sm"></p>
+              <button type="submit" class="primary-button">Gardar cambios</button>
+              <p id="profileMsg" role="status" class="status-line text-sm"></p>
             </form>
             <div class="self-start rounded-xl bg-slate-50 p-4">
               <h3 class="font-semibold">Foto de perfil</h3>
@@ -228,7 +239,7 @@
                        class="mt-1 block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-2 file:text-emerald-950">
               </label>
               <button type="button" id="removeAvatar" class="mt-3 hidden text-sm font-medium text-red-700 hover:underline">Quitar foto</button>
-              <p id="avatarStatus" role="status" class="mt-2 text-sm"></p>
+              <p id="avatarStatus" role="status" class="status-line mt-2 text-sm"></p>
             </div>
           </div>
         </div>
@@ -243,7 +254,7 @@
         <div id="publicProfileBody" class="space-y-5 p-5"></div>
       </dialog>
 
-      <div id="msg" class="mt-4 text-sm text-red-600"></div>
+      <div id="msg" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     </section>
 
     <!-- Modal de valoracións dun banco -->
@@ -255,20 +266,62 @@
         </header>
         <div class="p-4 border-b bg-slate-50">
           <form id="reviewForm" class="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input id="reviewMark" type="number" min="0" max="10" class="border rounded px-3 py-2" placeholder="Nota (0-10)" required>
-            <input id="reviewNote" class="border rounded px-3 py-2 md:col-span-2" placeholder="Comentario">
-            <button class="primary-button md:col-span-3">Enviar valoración</button>
+            <label class="grid gap-1 text-sm font-medium">Nota (0–10)
+              <input id="reviewMark" name="mark" type="number" min="0" max="10" step="1" inputmode="numeric" class="border rounded px-3 py-2 font-normal" required>
+            </label>
+            <label class="grid gap-1 text-sm font-medium md:col-span-2">Comentario (opcional)
+              <input id="reviewNote" name="note" maxlength="2000" class="border rounded px-3 py-2 font-normal">
+            </label>
+            <button type="submit" class="primary-button md:col-span-3">Publicar valoración</button>
+            <p id="reviewMsg" role="status" class="status-line text-sm md:col-span-3"></p>
           </form>
         </div>
         <div id="reviewsModalBody" class="p-4 overflow-y-auto space-y-3"></div>
       </div>
     </dialog>
+
+    <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText" class="m-auto w-[min(90vw,28rem)] rounded-2xl shadow-2xl p-5 backdrop:bg-black/50">
+      <form method="dialog" class="grid gap-4">
+        <h2 id="confirmTitle" class="text-lg font-semibold">Confirmar</h2>
+        <p id="confirmText" class="text-sm text-slate-700"></p>
+        <div class="flex justify-end gap-2">
+          <button value="cancel" class="quiet-button" autofocus>Cancelar</button>
+          <button id="confirmOk" value="ok" class="primary-button danger-button">Borrar</button>
+        </div>
+      </form>
+    </dialog>
   </div>
 
 <script>
 const API = '';
+const MSG_OFFLINE = 'Non se pode conectar co servidor. Comproba a conexión e téntao de novo.';
+const MSG_EXPIRED = 'A sesión caducou, volve entrar.';
+const MSG_SERVER = 'Produciuse un erro no servidor. Téntao de novo nuns minutos.';
+const MSG_UNEXPECTED = 'Produciuse un erro inesperado. Téntao de novo.';
+const STATUS_MESSAGES = {
+  400: 'Revisa os datos introducidos.',
+  401: MSG_EXPIRED,
+  403: 'Non tes permiso para facer isto.',
+  404: 'Non se atopou o que buscabas. Pode que xa non exista.',
+  405: 'Esta acción non está dispoñible.',
+  409: 'A acción choca cos datos actuais.',
+  413: 'O ficheiro é demasiado grande.',
+  415: 'Formato non admitido. Usa unha imaxe JPG ou PNG.',
+  429: 'Demasiadas peticións seguidas. Agarda un momento.'
+};
+
+// Erro cunha mensaxe que se pode amosar tal cal á persoa usuaria.
+class AppError extends Error {
+  constructor(message, status = 0, errors = null){
+    super(message);
+    this.name = 'AppError';
+    this.status = status;
+    this.errors = errors;
+  }
+}
+
 function token(){ return localStorage.getItem('token'); }
-function setToken(t){ localStorage.setItem('token', t); }
+function setToken(value){ localStorage.setItem('token', String(value).replace(/^Bearer\s+/i, '')); }
 function clearToken(){ localStorage.removeItem('token'); }
 function jwtPayload(){
   try{
@@ -284,6 +337,10 @@ function currentRoles(){
 function isAdmin(){
   return currentRoles().some(r=>r==='ADMIN' || r==='ROLE_ADMIN');
 }
+function tokenExpired(){
+  const exp = jwtPayload().exp;
+  return typeof exp === 'number' && exp * 1000 <= Date.now() + 10000;
+}
 
 // Validación de contrasinal: mínimo 8 caracteres, unha maiúscula e un número
 function validatePassword(pw){
@@ -291,120 +348,389 @@ function validatePassword(pw){
   if(pw.length<8) errors.push('mínimo 8 caracteres');
   if(!/[A-Z]/.test(pw)) errors.push('polo menos unha maiúscula');
   if(!/[0-9]/.test(pw)) errors.push('polo menos un número');
-  return errors.length ? 'A contrasinal debe ter: '+errors.join(', ')+'.' : '';
+  if(pw.length>100) errors.push('como máximo 100 caracteres');
+  return errors.length ? 'O contrasinal debe ter: '+errors.join(', ')+'.' : '';
 }
 
-async function api(path, options={}){
-  const headers = {...(options.body instanceof FormData ? {} : {'Content-Type':'application/json'}), ...options.headers};
-  if(token()) headers.Authorization = 'Bearer '+token();
-  const r = await fetch(API+path, Object.assign(options,{headers}));
-  if(!r.ok){
-    let txt=''; try{txt=await r.text();}catch(e){}
-    throw new Error(txt||('HTTP '+r.status));
+// --- Comunicación coa API ---
+
+// Converte unha resposta de erro (ProblemDetail) nun AppError sen amosar nunca o corpo en bruto.
+async function problemFrom(response){
+  let body = null;
+  if ((response.headers.get('content-type') || '').includes('json')) {
+    try { body = await response.json(); } catch { body = null; }
   }
-  if(r.status===204) return null;
-  const ct=r.headers.get('content-type')||'';
-  return ct.includes('json')? r.json(): r.text();
+  const detail = body && typeof body.detail === 'string' ? body.detail.trim() : '';
+  const errors = body && body.errors && typeof body.errors === 'object' ? body.errors : null;
+  const message = response.status >= 500 ? MSG_SERVER
+    : detail && detail.length <= 300 ? detail
+    : STATUS_MESSAGES[response.status] || 'Non se puido completar a operación.';
+  return new AppError(message, response.status, errors);
 }
 
-// Login
-document.getElementById('loginForm').addEventListener('submit', async (e)=>{
+function errorText(error){
+  if (!(error instanceof AppError)) {
+    console.error(error);
+    return MSG_UNEXPECTED;
+  }
+  const fields = error.errors ? Object.values(error.errors).filter(text => typeof text === 'string' && text && !error.message.includes(text)) : [];
+  return [error.message, ...fields].join(' ');
+}
+
+// Renova o JWT coa cookie HttpOnly. Se varias peticións caducan á vez, comparten a mesma renovación.
+let refreshing = null;
+function refreshSession(){
+  refreshing ??= fetch(API + '/auth/refresh', {method:'POST'})
+    .then(response => {
+      const header = response.ok && response.headers.get('Authorization');
+      if (!header) return false;
+      setToken(header);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function sessionExpired(){
+  clearToken();
+  showLogin(MSG_EXPIRED);
+}
+
+// Fai a petición e devolve a Response. Lanza AppError cunha mensaxe en galego se algo falla.
+// Opcións extra: auth:false non envía o token nin renova a sesión; retry:false non reintenta.
+async function apiFetch(path, options = {}){
+  const {auth = true, retry = true, headers = {}, ...init} = options;
+  if (auth && retry && token() && tokenExpired() && !(await refreshSession())) {
+    sessionExpired();
+    throw new AppError(MSG_EXPIRED, 401);
+  }
+  const sent = auth ? token() : null;
+  const finalHeaders = {...headers};
+  if (init.body != null && !(init.body instanceof FormData) && !finalHeaders['Content-Type']) finalHeaders['Content-Type'] = 'application/json';
+  if (sent) finalHeaders.Authorization = 'Bearer ' + sent;
+  let response;
+  try {
+    response = await fetch(API + path, {...init, headers: finalHeaders});
+  } catch {
+    throw new AppError(MSG_OFFLINE);
+  }
+  if (response.status === 401 && sent) {
+    const renewed = (token() && token() !== sent) || (retry && await refreshSession());
+    if (retry && renewed) return apiFetch(path, {...options, retry: false});
+    if (token() === sent) sessionExpired();
+    throw new AppError(MSG_EXPIRED, 401);
+  }
+  if (!response.ok) throw await problemFrom(response);
+  return response;
+}
+
+async function api(path, options){
+  const response = await apiFetch(path, options);
+  const text = await response.text();
+  if (!text) return null;
+  return (response.headers.get('content-type') || '').includes('json') ? JSON.parse(text) : text;
+}
+
+// --- Mensaxes, formularios e diálogos ---
+
+let toastTimer = null;
+// Aviso flotante (región aria-live) que desaparece só.
+function msg(text, kind = 'error'){
+  const box = document.getElementById('msg');
+  clearTimeout(toastTimer);
+  box.dataset.kind = kind;
+  box.textContent = text || '';
+  if (text) toastTimer = setTimeout(() => { box.textContent = ''; }, kind === 'error' ? 6000 : 4000);
+}
+document.getElementById('msg').addEventListener('click', () => msg(''));
+
+const flashTimers = new WeakMap();
+// Mensaxe de estado dentro dun formulario ou diálogo. Os avisos de éxito bórranse sós.
+function flash(element, text, kind = 'error'){
+  clearTimeout(flashTimers.get(element));
+  element.textContent = text || '';
+  element.classList.toggle('text-red-700', kind === 'error');
+  element.classList.toggle('text-green-700', kind === 'success');
+  element.classList.toggle('text-slate-600', kind === 'info');
+  if (text && kind === 'success') flashTimers.set(element, setTimeout(() => { element.textContent = ''; }, 5000));
+}
+
+function setBusy(button, busy){
+  if (!button) return;
+  button.disabled = busy;
+  button.setAttribute('aria-busy', String(busy));
+}
+
+// Mensaxes de validación do navegador en galego.
+function validityMessage(field){
+  const v = field.validity;
+  if (v.valueMissing) return field.type === 'file' ? 'Escolle un ficheiro.' : 'Completa este campo.';
+  if (v.badInput) return 'Introduce un número válido.';
+  if (v.rangeUnderflow) return 'O valor mínimo é ' + field.min + '.';
+  if (v.rangeOverflow) return 'O valor máximo é ' + field.max + '.';
+  if (v.stepMismatch) return 'Introduce un número enteiro.';
+  if (v.tooShort) return 'Escribe polo menos ' + field.minLength + ' caracteres.';
+  if (v.tooLong) return 'Escribe como máximo ' + field.maxLength + ' caracteres.';
+  if (v.patternMismatch) return field.dataset.patternMessage || 'O formato non é válido.';
+  if (v.typeMismatch) return 'O formato non é válido.';
+  return '';
+}
+document.addEventListener('invalid', event => {
+  const field = event.target;
+  if (field.validity.customError) return;
+  const message = validityMessage(field);
+  if (message) field.setCustomValidity(message);
+}, true);
+for (const type of ['input', 'change']) {
+  document.addEventListener(type, event => { if (event.target.setCustomValidity) event.target.setCustomValidity(''); }, true);
+}
+document.addEventListener('reset', event => {
+  for (const field of event.target.elements) if (field.setCustomValidity) field.setCustomValidity('');
+}, true);
+
+function fieldError(field, message){
+  field.setCustomValidity(message);
+  field.reportValidity();
+}
+
+// Amosa un erro da API nun formulario: os erros por campo márcanse no propio campo e lístanse no estado.
+function showFormError(form, status, error){
+  let first = null;
+  if (error instanceof AppError && error.errors) {
+    for (const [name, text] of Object.entries(error.errors)) {
+      const field = form.elements.namedItem(String(name).split('.').pop());
+      if (field && field.setCustomValidity && typeof text === 'string') {
+        field.setCustomValidity(text);
+        first ??= field;
+      }
+    }
+  }
+  flash(status, errorText(error), 'error');
+  if (first) first.reportValidity();
+}
+
+// Diálogos: pechan con Escape (nativo) e ao premer fóra; o foco volve ao elemento que os abriu.
+const dialogReturnFocus = new WeakMap();
+function openDialog(dialog){
+  if (dialog.open) return;
+  dialogReturnFocus.set(dialog, document.activeElement);
+  dialog.showModal();
+}
+document.querySelectorAll('dialog').forEach(dialog => {
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+    if (outside) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    const previous = dialogReturnFocus.get(dialog);
+    dialogReturnFocus.delete(dialog);
+    if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus();
+  });
+});
+
+const confirmDialog = document.getElementById('confirmDialog');
+// Confirmación propia en lugar de confirm(). Resolve true se se preme o botón de aceptar.
+function confirmAction(text, okLabel = 'Borrar'){
+  if (confirmDialog.open) return Promise.resolve(false);
+  document.getElementById('confirmText').textContent = text;
+  document.getElementById('confirmOk').textContent = okLabel;
+  confirmDialog.returnValue = '';
+  openDialog(confirmDialog);
+  return new Promise(resolve => confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'ok'), {once:true}));
+}
+
+function closeDialogs(){
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+}
+
+// --- Utilidades de presentación ---
+
+function esc(value){ return String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function countLabel(count, one, many){ return count + ' ' + (count === 1 ? one : many); }
+function likesLabel(count){ return (count === 1 ? 'A 1 persoa gústalle' : 'A ' + count + ' persoas gústalles') + ' este banco'; }
+function formatDate(value){
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(value + 'T00:00:00') : null;
+  if (!date || isNaN(date)) return value || '';
+  return date.toLocaleDateString('gl-ES', {day:'numeric', month:'long', year:'numeric'});
+}
+// Coordenadas "lat,lon" -> {lat, lon} ou null se non son válidas.
+function parseCords(value){
+  const match = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(value || '');
+  if (!match) return null;
+  const lat = Number(match[1]), lon = Number(match[2]);
+  return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 ? {lat, lon} : null;
+}
+function mapUrl(cords){
+  const point = parseCords(cords);
+  return point ? 'https://www.openstreetmap.org/?mlat=' + point.lat + '&mlon=' + point.lon + '#map=18/' + point.lat + '/' + point.lon : '';
+}
+
+// --- Acceso e rexistro ---
+
+const loginForm = document.getElementById('loginForm');
+const registerForm = document.getElementById('registerForm');
+const loginMsg = document.getElementById('loginMsg');
+
+async function logIn(userID, password){
+  const response = await apiFetch('/auth/login', {method:'POST', auth:false, body:JSON.stringify({userID, password})});
+  const header = response.headers.get('Authorization');
+  if (!header) throw new AppError('Non se puido iniciar sesión. Téntao de novo.');
+  setToken(header);
+  showApp();
+}
+
+loginForm.addEventListener('submit', async (e)=>{
   e.preventDefault();
-  const u=document.getElementById('username').value.trim();
-  const p=document.getElementById('password').value;
+  const button = loginForm.querySelector('[type="submit"]');
+  const password = document.getElementById('password');
+  setBusy(button, true);
+  flash(loginMsg, '');
   try{
-    const r = await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:u,password:p})});
-    if(!r.ok) throw new Error('Credenciais incorrectas');
-    const t = r.headers.get('authorization')||r.headers.get('Authorization');
-    if(!t) throw new Error('Non se recibiu token');
-    setToken(t.replace(/^Bearer /i,''));
-    showApp(u);
-  }catch(err){ document.getElementById('loginMsg').textContent=err.message; }
+    await logIn(document.getElementById('username').value.trim(), password.value);
+    loginForm.reset();
+  }catch(err){
+    flash(loginMsg, err.status === 401 ? 'Usuario ou contrasinal incorrectos.' : errorText(err), 'error');
+    password.value = '';
+    password.focus();
+  }finally{
+    setBusy(button, false);
+  }
 });
 
 // Tabs login/register
 function selectAuthForm(register){
-  document.getElementById('loginForm').classList.toggle('hidden', register);
-  document.getElementById('registerForm').classList.toggle('hidden', !register);
+  loginForm.classList.toggle('hidden', register);
+  registerForm.classList.toggle('hidden', !register);
   document.getElementById('tabLogin').setAttribute('aria-pressed', String(!register));
   document.getElementById('tabRegister').setAttribute('aria-pressed', String(register));
   document.getElementById('authTitle').textContent=register ? 'Crea a túa conta' : 'Accede á túa conta';
-  document.getElementById('loginMsg').textContent='';
+  flash(loginMsg, '');
 }
 document.getElementById('tabLogin').addEventListener('click', ()=>selectAuthForm(false));
 document.getElementById('tabRegister').addEventListener('click', ()=>selectAuthForm(true));
 
-// Aviso en vivo da contrasinal no rexistro
+// Aviso en vivo do contrasinal no rexistro
+const passwordHint = document.getElementById('rPasswordHint');
+const passwordHintText = passwordHint.textContent;
 document.getElementById('rPassword').addEventListener('input', (e)=>{
-  const hint=document.getElementById('rPasswordHint');
-  const err=validatePassword(e.target.value);
-  hint.textContent = err || 'Contrasinal válida ✓';
-  hint.className = 'text-xs mt-1 ' + (err ? 'text-red-600' : 'text-green-600');
+  const err = e.target.value ? validatePassword(e.target.value) : '';
+  passwordHint.textContent = e.target.value ? (err || 'Contrasinal válido ✓') : passwordHintText;
+  passwordHint.classList.toggle('text-red-700', Boolean(err));
+  passwordHint.classList.toggle('text-green-700', Boolean(e.target.value && !err));
+  passwordHint.classList.toggle('text-slate-600', !e.target.value);
+});
+registerForm.addEventListener('reset', () => {
+  passwordHint.textContent = passwordHintText;
+  passwordHint.classList.remove('text-red-700', 'text-green-700');
+  passwordHint.classList.add('text-slate-600');
 });
 
-document.getElementById('registerForm').addEventListener('submit', async (e)=>{
+registerForm.addEventListener('submit', async (e)=>{
   e.preventDefault();
   const u=document.getElementById('rUsername').value.trim();
   const n=document.getElementById('rName').value.trim();
-  const p=document.getElementById('rPassword').value;
+  const passwordField=document.getElementById('rPassword');
+  const p=passwordField.value;
   const pwErr=validatePassword(p);
-  if(pwErr){ document.getElementById('loginMsg').textContent=pwErr; return; }
+  if(pwErr){ fieldError(passwordField, pwErr); return; }
+  const button = registerForm.querySelector('[type="submit"]');
+  setBusy(button, true);
+  flash(loginMsg, '');
   try{
-    const r=await fetch(API+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:u,name:n,password:p})});
-    if(!r.ok){ let txt=''; try{txt=await r.text();}catch(e){} throw new Error(txt||'Non se puido crear a conta'); }
-    // auto login
-    const lr=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:u,password:p})});
-    if(!lr.ok) throw new Error('Conta creada. Inicia sesión.');
-    const t=lr.headers.get('authorization')||lr.headers.get('Authorization');
-    setToken(t.replace(/^Bearer /i,''));
-    showApp(u);
-  }catch(err){ document.getElementById('loginMsg').textContent=err.message; }
+    await api('/auth/register',{method:'POST', auth:false, body:JSON.stringify({userID:u,name:n,password:p})});
+  }catch(err){
+    if (err.status === 409) err.errors = {userID: err.message};
+    showFormError(registerForm, loginMsg, err);
+    setBusy(button, false);
+    return;
+  }
+  try{
+    await logIn(u, p);
+    registerForm.reset();
+  }catch(err){
+    registerForm.reset();
+    selectAuthForm(false);
+    document.getElementById('username').value = u;
+    flash(loginMsg, 'Conta creada. Inicia sesión.', 'success');
+    document.getElementById('password').focus();
+  }finally{
+    setBusy(button, false);
+  }
 });
 
-
-document.getElementById('logoutBtn').addEventListener('click', async ()=>{
-  try{ await api('/auth/logout',{method:'POST'}); }catch(e){}
-  clearToken(); showLogin();
+document.getElementById('logoutBtn').addEventListener('click', async (event)=>{
+  const button = event.currentTarget;
+  setBusy(button, true);
+  const current = token();
+  try{
+    await apiFetch('/auth/logout',{method:'POST', auth:false, headers: current ? {Authorization:'Bearer '+current} : {}});
+  }catch(e){ /* a sesión péchase igualmente no cliente */ }
+  setBusy(button, false);
+  clearToken();
+  showLogin();
 });
 
-function showLogin(){
-  const profileDialog = document.getElementById('publicProfileDialog');
-  if (profileDialog.open) profileDialog.close();
+function showLogin(message = ''){
+  closeDialogs();
+  benchLoadVersion++;
+  currentBench = null;
+  for (const id of ['benchGrid', 'favoriteGrid', 'myLists', 'publicLists', 'peopleResults', 'reviewsModalBody', 'publicProfileBody']) {
+    document.getElementById(id).replaceChildren();
+  }
+  for (const id of ['benchCount', 'benchStatus', 'favoriteStatus', 'listsStatus', 'peopleStatus', 'whoami']) {
+    document.getElementById(id).textContent = '';
+  }
+  document.querySelectorAll('#appView form, #reviewsModal form').forEach(form => form.reset());
+  resetBenchPhoto();
+  msg('');
+  selectTab('benches');
   document.getElementById('loginView').classList.remove('hidden');
   document.getElementById('appView').classList.add('hidden');
+  document.getElementById('password').value = '';
+  selectAuthForm(false);
+  flash(loginMsg, message, 'error');
+  document.getElementById('username').focus();
 }
-function showApp(user){
+function showApp(){
   document.getElementById('loginView').classList.add('hidden');
   document.getElementById('appView').classList.remove('hidden');
-  document.getElementById('whoami').textContent='@'+user;
-  loadAll();
-  if(!document.getElementById('listsTab').classList.contains('hidden')) loadLists();
-  if(!document.getElementById('peopleTab').classList.contains('hidden')) loadUserSearch(0);
+  document.getElementById('whoami').textContent='@'+currentUserID();
+  flash(loginMsg, '');
+  loadBenches();
 }
 
 // Tabs
+function selectTab(tab){
+  document.querySelectorAll('.tabBtn').forEach(b => {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.tabContent').forEach(c=>c.classList.add('hidden'));
+  document.getElementById(tab+'Tab').classList.remove('hidden');
+}
 document.querySelectorAll('.tabBtn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
     const tab=btn.dataset.tab;
-    document.querySelectorAll('.tabBtn').forEach(b=>b.removeAttribute('aria-current'));
-    btn.setAttribute('aria-current', 'page');
-    document.querySelectorAll('.tabContent').forEach(c=>c.classList.add('hidden'));
-    document.getElementById(tab+'Tab').classList.remove('hidden');
+    selectTab(tab);
+    msg('');
+    if(tab==='benches') loadBenches();
     if(tab==='favorites') loadFavorites();
     if(tab==='lists') loadLists();
-    if(tab==='people') loadUserSearch(0);
-    if(tab==='profile') loadProfile().catch(error => msg(error.message));
+    if(tab==='people') loadUserSearch(0, document.getElementById('peopleQuery').value.trim());
+    if(tab==='profile') loadProfile().catch(error => msg(errorText(error)));
   });
 });
 
-function msg(t,cls='text-red-600'){ const m=document.getElementById('msg'); m.textContent=t; m.className='mt-4 text-sm '+cls; }
+// --- Bancos ---
 
 let userFavoriteIds = new Set();
 async function fetchFavoriteIds(){
   try{
     const favs = await api('/benches/favorites');
-    const list = favs.content || favs || [];
-    userFavoriteIds = new Set(list.map(b => b.benchID));
+    userFavoriteIds = new Set((favs || []).map(b => b.benchID));
   }catch(e){ userFavoriteIds = new Set(); }
 }
 
@@ -412,21 +738,24 @@ function fallbackImg(benchID){
   const image = (benchID - 1) % 30 + 1;
   return '/img/img' + (image === 13 ? 23 : image) + '.jpg';
 }
-function benchImgSrc(b){ return b.photo && b.photo.photoID ? '/photos/'+b.photo.photoID+'/image' : fallbackImg(b.benchID); }
-function esc(value){ return String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function benchImgSrc(b){ return b.photo && b.photo.photoID ? '/photos/'+encodeURIComponent(b.photo.photoID)+'/image' : fallbackImg(b.benchID); }
 
 function createBenchCard(bench, likeControl, actions){
   const card = document.createElement('article');
   card.className = 'bench-card';
+  const url = mapUrl(bench.cords);
+  const place = url
+    ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(bench.cords)}<span class="sr-only"> (abre o mapa nunha nova lapela)</span></a>`
+    : esc(bench.cords);
   card.innerHTML = `
-    <button type="button" class="bench-image" aria-label="Ver valoracións do banco ${bench.benchID}">
-      <img src="${benchImgSrc(bench)}" onerror="this.onerror=null;this.src='${fallbackImg(bench.benchID)}'" loading="lazy" decoding="async" alt="Banco ${bench.benchID}">
+    <button type="button" class="bench-image" aria-label="Ver valoracións do banco ${esc(bench.benchID)}">
+      <img loading="lazy" decoding="async" alt="">
     </button>
     <div class="bench-card-body">
       <div class="bench-card-heading">
         <div>
-          <h2>${esc(bench.type)} <span>#${bench.benchID}</span></h2>
-          <p class="bench-location">${esc(bench.cords)}</p>
+          <h2>${esc(bench.type)} <span>#${esc(bench.benchID)}</span></h2>
+          <p class="bench-location">${place}</p>
         </div>
         ${likeControl}
       </div>
@@ -436,163 +765,315 @@ function createBenchCard(bench, likeControl, actions){
         ${actions}
       </div>
     </div>`;
+  const image = card.querySelector('.bench-image img');
+  image.alt = 'Foto do banco ' + (bench.type || '') + ' #' + bench.benchID;
+  image.addEventListener('error', () => {
+    const fallback = fallbackImg(bench.benchID);
+    if (image.getAttribute('src') !== fallback) image.src = fallback;
+  }, {once:true});
+  image.src = benchImgSrc(bench);
   card.querySelector('.bench-image').addEventListener('click', ()=>openBenchReviews(bench));
   card.querySelector('.revBtn').addEventListener('click', ()=>openBenchReviews(bench));
   card.querySelector('.listBtn').addEventListener('click', ()=>openListDialog({benchId:bench.benchID}));
   return card;
 }
 
+function likeBadge(likes){
+  return `<span class="bench-like"><span aria-hidden="true">♥ ${esc(likes)}</span><span class="sr-only">${esc(likesLabel(likes))}</span></span>`;
+}
+function paintLike(button, liked, likes){
+  button.setAttribute('aria-pressed', String(liked));
+  button.setAttribute('aria-label', 'Gústame. ' + likesLabel(likes));
+  button.title = liked ? 'Quitar o gústame' : 'Gústame';
+  button.textContent = (liked ? '♥ ' : '♡ ') + likes;
+}
+function paintFav(button, favorite){
+  button.setAttribute('aria-pressed', String(favorite));
+  button.textContent = favorite ? 'En favoritos' : 'Favorito';
+}
+
 const benchSort = document.getElementById('benchSort');
+const benchStatus = document.getElementById('benchStatus');
 let benchLoadVersion = 0;
 
-benchSort.addEventListener('change', async ()=>{
-  try { await loadBenches(); }
-  catch(e){ msg(e.message); }
-});
+benchSort.addEventListener('change', () => loadBenches());
 
 async function loadBenches(){
   const version = ++benchLoadVersion;
-  const params = new URLSearchParams({size: '200', sort: benchSort.value});
-  const [data, likedIds] = await Promise.all([
-    api('/benches?' + params), api('/benches/liked'), fetchFavoriteIds()
-  ]);
-  if (version !== benchLoadVersion) return;
-  const liked = new Set(likedIds);
-  const items=data.content||data;
-  const count=data.totalElements ?? items.length;
-  document.getElementById('benchCount').textContent=count === 1 ? '1 banco' : count+' bancos';
   const grid=document.getElementById('benchGrid');
-  grid.innerHTML='';
-  (items||[]).forEach(b=>{
-    const isFav = userFavoriteIds.has(b.benchID);
-    const isLiked = liked.has(b.benchID);
-    const card = createBenchCard(b, `
-      <button type="button" class="likeBtn bench-like"
-              aria-label="${isLiked ? 'Xa che gusta este banco' : 'Gústame este banco'}" ${isLiked ? 'disabled' : ''}>♥ ${b.likes??0}</button>`, `
-      <button type="button" class="favBtn" aria-pressed="${isFav}">${isFav ? 'En favoritos' : 'Favorito'}</button>
-      ${isAdmin() ? '<button type="button" class="delBtn text-red-600">Borrar</button>' : ''}`);
-    card.querySelector('.likeBtn').addEventListener('click', async event=>{
-      const button = event.currentTarget;
-      button.disabled = true;
-      try{
-        const updated = await api('/benches/'+b.benchID+'/like',{method:'POST'});
-        button.textContent = '♥ ' + updated.likes;
-        button.setAttribute('aria-label', 'Xa che gusta este banco');
-        await loadBenches();
-      }catch(e){
-        if (button.getAttribute('aria-label') !== 'Xa che gusta este banco') button.disabled = false;
-        msg(e.message);
-      }
-    });
-    card.querySelector('.favBtn').addEventListener('click', async ()=>{
-      try{
-        if(userFavoriteIds.has(b.benchID)){
-          await api('/benches/'+b.benchID+'/favorite',{method:'DELETE'});
-        } else {
-          await api('/benches/'+b.benchID+'/favorite',{method:'POST'});
-        }
-        await loadBenches();
-      }catch(e){ msg(e.message); }
-    });
-    const delBtn=card.querySelector('.delBtn');
-    if(delBtn) delBtn.addEventListener('click', async ()=>{
-      if(!confirm('Borrar banco '+b.benchID+'?')) return;
-      try{ await api('/benches/'+b.benchID,{method:'DELETE'}); await loadBenches(); }
-      catch(e){ msg(e.message); }
-    });
-    grid.appendChild(card);
-  });
+  if (!grid.children.length) flash(benchStatus, 'Cargando bancos…', 'info');
+  try{
+    const params = new URLSearchParams({size: '200', sort: benchSort.value});
+    const [data, likedIds] = await Promise.all([
+      api('/benches?' + params), api('/benches/liked'), fetchFavoriteIds()
+    ]);
+    if (version !== benchLoadVersion) return;
+    const liked = new Set(likedIds || []);
+    const items = (data && data.content) || [];
+    const count = data && data.page && data.page.totalElements != null ? data.page.totalElements : items.length;
+    document.getElementById('benchCount').textContent = countLabel(count, 'banco', 'bancos');
+    flash(benchStatus, items.length ? '' : 'Aínda non hai bancos. Engade o primeiro!', 'info');
+    grid.replaceChildren(...items.map(b => benchCard(b, liked.has(b.benchID))));
+  }catch(error){
+    if (version === benchLoadVersion) flash(benchStatus, errorText(error), 'error');
+  }
 }
 
-async function loadFavorites(){
-  try{
-    const favs = await api('/benches/favorites');
-    const items = favs.content || favs || [];
-    const grid = document.getElementById('favoriteGrid');
-    grid.innerHTML = '';
-    if(items.length === 0){
-      grid.innerHTML = '<p class="text-slate-500 col-span-2">Aínda non tes bancos favoritos gardados.</p>';
-      return;
+function benchCard(b, isLiked){
+  const canDelete = isAdmin() || (b.owner && b.owner === currentUserID());
+  const card = createBenchCard(b, '<button type="button" class="likeBtn bench-like"></button>', `
+    <button type="button" class="favBtn"></button>
+    ${canDelete ? '<button type="button" class="delBtn text-red-700">Borrar</button>' : ''}`);
+  const likeBtn = card.querySelector('.likeBtn');
+  paintLike(likeBtn, isLiked, b.likes ?? 0);
+  likeBtn.addEventListener('click', async ()=>{
+    const wasLiked = likeBtn.getAttribute('aria-pressed') === 'true';
+    setBusy(likeBtn, true);
+    try{
+      const updated = await api('/benches/'+b.benchID+'/like',{method: wasLiked ? 'DELETE' : 'PUT'});
+      b.likes = updated && updated.likes != null ? updated.likes : Math.max(0, (b.likes ?? 0) + (wasLiked ? -1 : 1));
+      paintLike(likeBtn, !wasLiked, b.likes);
+    }catch(e){ msg(errorText(e)); }
+    finally{ setBusy(likeBtn, false); }
+  });
+  const favBtn = card.querySelector('.favBtn');
+  paintFav(favBtn, userFavoriteIds.has(b.benchID));
+  favBtn.addEventListener('click', async ()=>{
+    const favorite = userFavoriteIds.has(b.benchID);
+    setBusy(favBtn, true);
+    try{
+      await api('/benches/'+b.benchID+'/favorite',{method: favorite ? 'DELETE' : 'POST'});
+      if (favorite) userFavoriteIds.delete(b.benchID); else userFavoriteIds.add(b.benchID);
+      paintFav(favBtn, !favorite);
+    }catch(e){ msg(errorText(e)); }
+    finally{ setBusy(favBtn, false); }
+  });
+  const delBtn=card.querySelector('.delBtn');
+  if(delBtn) delBtn.addEventListener('click', async ()=>{
+    if(!await confirmAction('Queres borrar o banco #'+b.benchID+'? Tamén se borrarán as súas valoracións.')) return;
+    setBusy(delBtn, true);
+    try{
+      await api('/benches/'+b.benchID,{method:'DELETE'});
+      msg('Banco borrado.', 'success');
+      await loadBenches();
+    }catch(e){
+      msg(errorText(e));
+      setBusy(delBtn, false);
     }
-    items.forEach(b=>{
-      const card = createBenchCard(b, `<span class="bench-like">${b.likes??0} gústames</span>`, `
-        <button type="button" class="removeFavBtn text-red-700">Quitar</button>`);
-      card.querySelector('.removeFavBtn').addEventListener('click', async ()=>{
-        await api('/benches/'+b.benchID+'/favorite',{method:'DELETE'});
-        loadFavorites();
-      });
-      grid.appendChild(card);
-    });
-  }catch(e){ msg(e.message); }
+  });
+  return card;
 }
+
+const favoriteStatus = document.getElementById('favoriteStatus');
+async function loadFavorites(){
+  const grid = document.getElementById('favoriteGrid');
+  const session = token();
+  if (!grid.children.length) flash(favoriteStatus, 'Cargando favoritos…', 'info');
+  try{
+    const items = (await api('/benches/favorites')) || [];
+    if (session !== token()) return;
+    userFavoriteIds = new Set(items.map(b => b.benchID));
+    flash(favoriteStatus, items.length ? '' : 'Aínda non tes bancos favoritos gardados.', 'info');
+    grid.replaceChildren(...items.map(b => {
+      const card = createBenchCard(b, likeBadge(b.likes ?? 0), '<button type="button" class="removeFavBtn text-red-700">Quitar</button>');
+      const button = card.querySelector('.removeFavBtn');
+      button.setAttribute('aria-label', 'Quitar o banco #' + b.benchID + ' de favoritos');
+      button.addEventListener('click', async ()=>{
+        setBusy(button, true);
+        try{
+          await api('/benches/'+b.benchID+'/favorite',{method:'DELETE'});
+          msg('Banco quitado de favoritos.', 'success');
+          await loadFavorites();
+        }catch(e){
+          msg(errorText(e));
+          setBusy(button, false);
+        }
+      });
+      return card;
+    }));
+  }catch(e){
+    if (session === token()) flash(favoriteStatus, errorText(e), 'error');
+  }
+}
+
+// --- Valoracións ---
 
 let currentBench = null;
+let reviewsRequest = 0;
+const reviewsDialog = document.getElementById('reviewsModal');
+const reviewForm = document.getElementById('reviewForm');
+const reviewMsg = document.getElementById('reviewMsg');
 
-async function openBenchReviews(b){
+function openBenchReviews(b){
   currentBench = b;
-  document.getElementById('reviewsModalTitle').textContent='Valoracións do banco #'+b.benchID+' ('+b.type+')';
-  document.getElementById('reviewMark').value='';
-  document.getElementById('reviewNote').value='';
-  document.getElementById('reviewsModal').showModal();
-  await loadBenchReviews();
+  document.getElementById('reviewsModalTitle').textContent='Valoracións do banco #'+b.benchID+(b.type ? ' ('+b.type+')' : '');
+  reviewForm.reset();
+  flash(reviewMsg, '');
+  openDialog(reviewsDialog);
+  loadBenchReviews();
+}
+
+function reviewMarkError(value){
+  const mark = Number(value);
+  return value === '' || !Number.isInteger(mark) || mark < 0 || mark > 10 ? 'A nota ten que ser un número enteiro do 0 ao 10.' : '';
 }
 
 async function loadBenchReviews(){
   const body=document.getElementById('reviewsModalBody');
   if(!currentBench) return;
-  body.innerHTML='<p class="text-slate-500">Cargando...</p>';
+  const request = ++reviewsRequest;
+  body.innerHTML='<p class="text-slate-500">Cargando valoracións…</p>';
   try{
-    const data=await api('/valoraciones?benchId='+currentBench.benchID+'&size=200');
-    const items=(data.content||data||[]).slice().sort((a,c)=>String(c.date||'').localeCompare(String(a.date||'')));
+    const data=await api('/valoraciones?benchId='+encodeURIComponent(currentBench.benchID)+'&size=200');
+    if (request !== reviewsRequest) return;
+    const items=((data && data.content)||[]).slice().sort((a,c)=>String(c.date||'').localeCompare(String(a.date||'')));
     body.innerHTML='';
-    if(items.length===0){ body.innerHTML='<p class="text-slate-500">Este banco aínda non ten valoracións.</p>'; return; }
-    items.forEach(r=>{
-      const u=r.reviewer||{};
-      const nombre=[u.name,u.lastName].filter(Boolean).join(' ');
-      const el=document.createElement('div');
-      el.className='border rounded-xl p-3 bg-slate-50';
-      el.innerHTML=`
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <p class="font-semibold">${u.userID ? '<button type="button" class="reviewAuthor text-emerald-950 hover:underline">@'+esc(u.userID)+'</button>' : '@descoñecido'}${nombre?' <span class="font-normal text-slate-500">· '+esc(nombre)+'</span>':''}</p>
-            <p class="text-xs text-slate-500">${esc(r.date||'')}</p>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="bg-emerald-950 text-white text-sm font-semibold px-2.5 py-1 rounded-lg">${esc(r.mark)}/10</span>
-            ${isAdmin()?'<button class="delReviewBtn text-red-600 text-sm">Borrar</button>':''}
-          </div>
-        </div>
-        ${r.note?'<p class="mt-2 text-slate-700">'+esc(r.note)+'</p>':''}`;
-      el.querySelector('.reviewAuthor')?.addEventListener('click', () => openPublicProfile(u.userID));
-      const delBtn=el.querySelector('.delReviewBtn');
-      if(delBtn) delBtn.addEventListener('click', async ()=>{
-        if(!confirm('Borrar a valoración #'+r.reviewId+'?')) return;
-        try{
-          await api('/valoraciones/'+r.reviewId,{method:'DELETE'});
-          await loadBenchReviews();
-          if (benchSort.value === '-reviews') await loadBenches();
-        }
-        catch(err){ msg(err.message); }
-      });
-      body.appendChild(el);
-    });
-  }catch(err){ body.innerHTML='<p class="text-red-600">'+esc(err.message)+'</p>'; }
+    if(items.length===0){ body.innerHTML='<p class="text-slate-500">Este banco aínda non ten valoracións. Sé a primeira persoa en valoralo!</p>'; return; }
+    items.forEach(r => body.appendChild(reviewItem(r)));
+  }catch(err){
+    if (request === reviewsRequest) body.innerHTML='<p class="text-red-700">'+esc(errorText(err))+'</p>';
+  }
 }
 
-const reviewsDialog = document.getElementById('reviewsModal');
+function reviewItem(r){
+  const u=r.reviewer||{};
+  const nombre=[u.name,u.lastName].filter(Boolean).join(' ');
+  const own = Boolean(u.userID) && u.userID === currentUserID();
+  const el=document.createElement('article');
+  el.className='border rounded-xl p-3 bg-slate-50';
+  el.innerHTML=`
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="font-semibold break-words">${u.userID ? '<button type="button" class="reviewAuthor text-emerald-950 hover:underline">@'+esc(u.userID)+'</button>' : '@descoñecido'}${nombre?' <span class="font-normal text-slate-500">· '+esc(nombre)+'</span>':''}</p>
+        <p class="text-xs text-slate-500"><time datetime="${esc(r.date||'')}">${esc(formatDate(r.date))}</time></p>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+        <span class="bg-emerald-950 text-white text-sm font-semibold px-2.5 py-1 rounded-lg" aria-label="Nota: ${esc(r.mark)} de 10">${esc(r.mark)}/10</span>
+        ${own ? '<button type="button" class="editReviewBtn text-emerald-950 text-sm hover:underline">Editar</button>' : ''}
+        ${own || isAdmin() ? '<button type="button" class="delReviewBtn text-red-700 text-sm hover:underline">Borrar</button>' : ''}
+      </div>
+    </div>
+    ${r.note?'<p class="mt-2 text-slate-700 whitespace-pre-wrap break-words">'+esc(r.note)+'</p>':''}`;
+  el.querySelector('.reviewAuthor')?.addEventListener('click', () => openPublicProfile(u.userID));
+  el.querySelector('.editReviewBtn')?.addEventListener('click', () => editReview(el, r));
+  const delBtn=el.querySelector('.delReviewBtn');
+  if(delBtn) delBtn.addEventListener('click', async ()=>{
+    if(!await confirmAction(own ? 'Queres borrar a túa valoración?' : 'Queres borrar a valoración de @'+(u.userID||'descoñecido')+'?')) return;
+    setBusy(delBtn, true);
+    try{
+      await api('/valoraciones/'+r.reviewId,{method:'DELETE'});
+      flash(reviewMsg, 'Valoración borrada.', 'success');
+      await loadBenchReviews();
+      if (benchSort.value === '-reviews') loadBenches();
+    }
+    catch(err){
+      flash(reviewMsg, errorText(err), 'error');
+      setBusy(delBtn, false);
+    }
+  });
+  return el;
+}
+
+// Edición en liña da valoración propia (PATCH con JSON Patch).
+function editReview(el, r){
+  const form = document.createElement('form');
+  form.className = 'mt-3 grid gap-2';
+  form.innerHTML = `
+    <label class="grid gap-1 text-sm font-medium">Nota (0–10)
+      <input name="mark" type="number" min="0" max="10" step="1" inputmode="numeric" required class="border rounded px-3 py-2 font-normal">
+    </label>
+    <label class="grid gap-1 text-sm font-medium">Comentario (opcional)
+      <input name="note" maxlength="2000" class="border rounded px-3 py-2 font-normal">
+    </label>
+    <div class="flex justify-end gap-2">
+      <button type="button" class="quiet-button" data-cancel>Cancelar</button>
+      <button type="submit" class="primary-button">Gardar</button>
+    </div>`;
+  form.elements.mark.value = r.mark ?? '';
+  form.elements.note.value = r.note || '';
+  const view = [...el.children];
+  view.slice(1).forEach(child => child.classList.add('hidden'));
+  el.querySelector('.editReviewBtn').classList.add('hidden');
+  el.append(form);
+  form.elements.mark.focus();
+  form.querySelector('[data-cancel]').addEventListener('click', () => {
+    form.remove();
+    view.forEach(child => child.classList.remove('hidden'));
+    el.querySelector('.editReviewBtn').classList.remove('hidden');
+    el.querySelector('.editReviewBtn').focus();
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const markError = reviewMarkError(form.elements.mark.value.trim());
+    if (markError) { fieldError(form.elements.mark, markError); return; }
+    const button = form.querySelector('[type="submit"]');
+    setBusy(button, true);
+    try{
+      await api('/valoraciones/'+r.reviewId, {
+        method:'PATCH',
+        headers:{'Content-Type':'application/json-patch+json'},
+        body:JSON.stringify([
+          {op:'replace', path:'/mark', value:Number(form.elements.mark.value)},
+          {op:'replace', path:'/note', value:form.elements.note.value.trim()}
+        ])
+      });
+      flash(reviewMsg, 'Valoración actualizada.', 'success');
+      await loadBenchReviews();
+    }catch(err){
+      showFormError(form, reviewMsg, err);
+      setBusy(button, false);
+    }
+  });
+}
+
 document.getElementById('closeReviewsModal').addEventListener('click', ()=>reviewsDialog.close());
-reviewsDialog.addEventListener('click', (event)=>{ if(event.target === reviewsDialog) reviewsDialog.close(); });
-reviewsDialog.addEventListener('close', ()=>{ if(!reviewsDialog.open) currentBench = null; });
+reviewsDialog.addEventListener('close', ()=>{ currentBench = null; reviewsRequest++; });
+
+reviewForm.addEventListener('submit', async(e)=>{
+  e.preventDefault();
+  if(!currentBench) return;
+  const markField = document.getElementById('reviewMark');
+  const markError = reviewMarkError(markField.value.trim());
+  if (markError) { fieldError(markField, markError); return; }
+  const note = document.getElementById('reviewNote').value.trim();
+  const button = reviewForm.querySelector('[type="submit"]');
+  setBusy(button, true);
+  flash(reviewMsg, '');
+  try{
+    await api('/valoraciones',{method:'POST',body:JSON.stringify({
+      benchOfReview:{benchID:currentBench.benchID},
+      mark:Number(markField.value),
+      note:note || null
+    })});
+    reviewForm.reset();
+    flash(reviewMsg, 'Valoración publicada.', 'success');
+    await loadBenchReviews();
+    if (benchSort.value === '-reviews') loadBenches();
+  }catch(err){ showFormError(reviewForm, reviewMsg, err); }
+  finally{ setBusy(button, false); }
+});
+
+// --- Fotos ---
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png'];
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+function imageFileError(file){
+  if (!IMAGE_TYPES.includes(file.type)) return 'A foto ten que ser JPG ou PNG.';
+  if (file.size > MAX_IMAGE_BYTES) return 'A foto supera os 2 MB.';
+  return '';
+}
 
 function readImageFile(file){
   return new Promise((resolve,reject)=>{
     const reader=new FileReader();
-    reader.onerror=()=>reject(new Error('Non se puido ler a foto'));
+    reader.onerror=()=>reject(new AppError('Non se puido ler a foto.'));
     reader.onload=()=>{
       const img=new Image();
-      img.onerror=()=>reject(new Error('O ficheiro non é unha imaxe válida'));
+      img.onerror=()=>reject(new AppError('O ficheiro non é unha imaxe válida.'));
       img.onload=()=>resolve({
         data: reader.result,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
         resolution: img.naturalWidth+'x'+img.naturalHeight,
         contentType: file.type||'image/jpeg',
         size: file.size
@@ -603,66 +1084,69 @@ function readImageFile(file){
   });
 }
 
-document.getElementById('benchPhoto').addEventListener('change', (e)=>{
-  const file=e.target.files && e.target.files[0];
-  const preview=document.getElementById('benchPhotoPreview');
-  if(!file){ preview.classList.add('hidden'); preview.removeAttribute('src'); return; }
-  preview.src=URL.createObjectURL(file);
-  preview.classList.remove('hidden');
-});
+const benchForm = document.getElementById('benchForm');
+const benchFormMsg = document.getElementById('benchFormMsg');
+const benchPhoto = document.getElementById('benchPhoto');
+const benchPhotoPreview = document.getElementById('benchPhotoPreview');
 
-document.getElementById('benchForm').addEventListener('submit', async(e)=>{
-  e.preventDefault();
-  const cords=document.getElementById('benchCords').value.trim();
-  const type=document.getElementById('benchType').value.trim();
-  const fileInput=document.getElementById('benchPhoto');
-  try{
-    let photo=null;
-    if(fileInput.files && fileInput.files[0]){
-      const img=await readImageFile(fileInput.files[0]);
-      photo=await api('/photos',{method:'POST',body:JSON.stringify({resolution:img.resolution,size:img.size,contentType:img.contentType,data:img.data})});
-    }
-    await api('/benches',{method:'POST',body:JSON.stringify({cords,type,photo: photo?{photoID:photo.photoID}:null})});
-    document.getElementById('benchCords').value='';
-    document.getElementById('benchType').value='';
-    fileInput.value='';
-    const preview=document.getElementById('benchPhotoPreview');
-    preview.classList.add('hidden');
-    preview.removeAttribute('src');
-    document.getElementById('addBenchPanel').open=false;
-    msg('Banco engadido','text-green-600');
-    await loadBenches();
-  }catch(err){ msg(err.message); }
-});
-
-document.getElementById('reviewForm').addEventListener('submit', async(e)=>{
-  e.preventDefault();
-  if(!currentBench) return;
-  try{
-    await api('/valoraciones',{method:'POST',body:JSON.stringify({
-      benchOfReview:{benchID:currentBench.benchID},
-      mark:Number(document.getElementById('reviewMark').value),
-      note:document.getElementById('reviewNote').value
-    })});
-    document.getElementById('reviewMark').value='';
-    document.getElementById('reviewNote').value='';
-    msg('Valoración enviada','text-green-600');
-    await loadBenchReviews();
-    if (benchSort.value === '-reviews') await loadBenches();
-  }catch(err){ msg(err.message); }
-});
-
-async function loadAll(){
-  try{
-    await loadBenches();
-    if(!document.getElementById('profileTab').classList.contains('hidden')) await loadProfile();
-  }
-  catch(e){ msg(e.message); if(e.message.includes('401')){ clearToken(); showLogin(); } }
+function resetBenchPhoto(){
+  benchPhoto.value = '';
+  if (benchPhotoPreview.src) URL.revokeObjectURL(benchPhotoPreview.src);
+  benchPhotoPreview.classList.add('hidden');
+  benchPhotoPreview.removeAttribute('src');
 }
 
-// Ao iniciar a aplicación móstrase sempre a pantalla de login.
-clearToken();
-showLogin();
+benchPhoto.addEventListener('change', ()=>{
+  const file=benchPhoto.files && benchPhoto.files[0];
+  const error = file ? imageFileError(file) : '';
+  if (benchPhotoPreview.src) URL.revokeObjectURL(benchPhotoPreview.src);
+  if(!file || error){
+    resetBenchPhoto();
+    flash(benchFormMsg, error, 'error');
+    return;
+  }
+  flash(benchFormMsg, '');
+  benchPhotoPreview.src=URL.createObjectURL(file);
+  benchPhotoPreview.classList.remove('hidden');
+});
+
+benchForm.addEventListener('submit', async(e)=>{
+  e.preventDefault();
+  const cordsField=document.getElementById('benchCords');
+  const typeField=document.getElementById('benchType');
+  const point = parseCords(cordsField.value);
+  if (!point) {
+    fieldError(cordsField, 'Escribe a latitude (entre -90 e 90) e a lonxitude (entre -180 e 180) separadas por unha coma. Exemplo: 42.8805, -8.5460');
+    return;
+  }
+  const type=typeField.value.trim();
+  if (!type) { fieldError(typeField, 'Completa este campo.'); return; }
+  const button = benchForm.querySelector('[type="submit"]');
+  setBusy(button, true);
+  flash(benchFormMsg, '');
+  try{
+    let photo=null;
+    const file = benchPhoto.files && benchPhoto.files[0];
+    if(file){
+      const fileError = imageFileError(file);
+      if (fileError) throw new AppError(fileError);
+      const img=await readImageFile(file);
+      if (img.width > 4096 || img.height > 4096) throw new AppError('A foto non pode superar os 4096 × 4096 píxeles.');
+      photo=await api('/photos',{method:'POST',body:JSON.stringify({resolution:img.resolution,size:img.size,contentType:img.contentType,data:img.data})});
+    }
+    const cords = point.lat + ',' + point.lon;
+    await api('/benches',{method:'POST',body:JSON.stringify({cords,type,photo: photo?{photoID:photo.photoID}:null})});
+    benchForm.reset();
+    resetBenchPhoto();
+    document.getElementById('addBenchPanel').open=false;
+    msg('Banco engadido.', 'success');
+    await loadBenches();
+  }catch(err){ showFormError(benchForm, benchFormMsg, err); }
+  finally{ setBusy(button, false); }
+});
+
+// Ao iniciar, confíase no token gardado: se caducou, a primeira petición renóvao ou volve ao acceso.
+if (token()) showApp(); else showLogin();
 </script>
 <script src="/bench-lists.js" defer></script>
 <script src="/user-profiles.js" defer></script>

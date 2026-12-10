@@ -19,7 +19,7 @@ body {
   font-family: var(--sans);
 }
 
-:is(button, input, select, textarea, summary):focus-visible {
+:is(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid #5b816a;
   outline-offset: 3px;
 }
@@ -75,6 +75,10 @@ body {
 
 .primary-button { background: var(--accent); color: white; }
 .primary-button:hover { background: var(--accent-dark); }
+.danger-button { background: #9b1c1c; }
+.danger-button:hover { background: #7a1616; }
+button:disabled { cursor: not-allowed; opacity: .6; }
+.status-line:empty { display: none; }
 .quiet-button { border-color: var(--line); background: var(--surface); color: var(--accent-dark); }
 .quiet-button:hover { background: var(--accent-soft); }
 
@@ -259,7 +263,9 @@ body {
   background: var(--surface);
 }
 
-.add-bench-panel form > input:not([type="file"]) { min-width: min(10rem, 100%); }
+.add-bench-panel form { align-items: flex-end; }
+.add-bench-panel form > label { min-width: min(12rem, 100%); }
+.add-bench-panel input { color: var(--ink); }
 
 .bench-grid {
   display: grid;
@@ -315,6 +321,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.bench-location a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
+.bench-location a:hover { color: var(--accent-dark); text-decoration-color: currentColor; }
+
 .bench-like {
   padding: .3rem .5rem;
   border-radius: .3rem;
@@ -325,7 +334,7 @@ body {
 }
 
 button.bench-like:hover,
-.bench-like:disabled { background: var(--accent-soft); }
+.bench-like[aria-pressed="true"] { background: var(--accent-soft); }
 
 .bench-actions {
   display: flex;
@@ -352,6 +361,25 @@ button.bench-like:hover,
 .site-panel h2 { font: 400 1.5rem/1.2 var(--display); }
 .profile-header { background: var(--accent); }
 .profile-header #myProfileHandle { color: #d7e8d9; }
+
+.toast {
+  position: fixed;
+  z-index: 60;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: min(26rem, calc(100% - 2rem));
+  padding: .75rem 1rem;
+  border-radius: .4rem;
+  background: var(--accent-dark);
+  color: white;
+  font-size: .88rem;
+  line-height: 1.35;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .18);
+  cursor: pointer;
+}
+
+.toast[data-kind="error"] { background: #9b1c1c; }
+.toast:empty { padding: 0; box-shadow: none; }
 
 @media (max-width: 56rem) {
   .site-header { grid-template-columns: auto minmax(0, 1fr); gap: 0 1rem; padding-top: .85rem; }
