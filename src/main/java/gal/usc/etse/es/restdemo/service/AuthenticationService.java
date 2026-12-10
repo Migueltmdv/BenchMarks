@@ -9,13 +9,16 @@ import gal.usc.etse.es.restdemo.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.resilience.annotation.ConcurrencyLimit;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -33,7 +36,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Servicio central de autenticación.
  * - login: valida credenciales y emite un JWT firmado (RS256).
- * - login(refreshToken): renueva el JWT a partir del token guardado en Redis.
+ * - login(refreshToken): renueva el JWT a partir del token guardado en Redis,
+ *   sin volver a pedir la contraseña.
  * - regenerate/invalidate: gestionan los refresh tokens (TTL de 7 días).
  * - parseJWT: verifica el token y devuelve el usuario.
  * - loadRoleHierarchy: traduce roles y permisos de la BD a Spring Security.
@@ -67,7 +71,10 @@ public class AuthenticationService {
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
+    // Solo se reintentan los fallos transitorios (p. ej. la BD no responde):
+    // unas credenciales incorrectas o una cuenta bloqueada fallan a la primera.
     @Retryable(
+            excludes = {BadCredentialsException.class, AccountStatusException.class},
             maxRetries = 3,
             delay = 300,
             jitter = 50,
@@ -86,9 +93,13 @@ public class AuthenticationService {
                 .map(GrantedAuthority::getAuthority)
                 .toList();
 
-        // 3. Se construye y firma el JWT (15 minutos por defecto).
+        return issueToken(auth.getName(), roles);
+    }
+
+    // Construye y firma el JWT (15 minutos por defecto).
+    private User issueToken(String username, List<String> roles) {
         String token = Jwts.builder()
-                .subject(auth.getName())
+                .subject(username)
                 .issuedAt(Date.from(Instant.now()))
                 .expiration(Date.from(Instant.now().plus(tokenTTL)))
                 .notBefore(Date.from(Instant.now()))
@@ -96,24 +107,29 @@ public class AuthenticationService {
                 .signWith(keyPair.getPrivate())
                 .compact();
 
-        // 4. El DTO transporta el token en el campo password; el controller
-        //    lo copia a la cabecera Authorization y no lo serializa.
-        return new User(user.userID(), null, null, null, null, null, null, token, new HashSet<>(roles));
+        // El DTO transporta el token en el campo password; el controller
+        // lo copia a la cabecera Authorization y no lo serializa.
+        return new User(username, null, null, null, null, null, null, token, new HashSet<>(roles));
     }
 
+    // Renovación: el refresh token es un UUID guardado en Redis -> usuario.
+    // Se emite un JWT nuevo con los roles actuales, sin reautenticar con la contraseña.
     public User login(String refreshToken) throws InvalidRefreshTokenException {
-        // El refresh token es un UUID guardado en Redis -> usuario.
-        Optional<RefreshToken> token = refreshTokenRepository.findByToken(refreshToken);
-
-        if (token.isPresent()) {
-            var user = userRepository.findByUserID(token.get().getUser()).orElseThrow(() -> new UsernameNotFoundException(token.get().getUser()));
-
-            // Reutiliza el login normal; el DTO del usuario ya trae el hash
-            // de la contraseña almacenado, que sirve para reautenticar.
-            return login(User.from(user));
+        Optional<RefreshToken> token = refreshTokenRepository.findById(refreshToken);
+        if (token.isEmpty()) {
+            throw new InvalidRefreshTokenException(refreshToken);
         }
 
-        throw new InvalidRefreshTokenException(refreshToken);
+        var user = userRepository.findByUserID(token.get().getUser());
+        if (user.isEmpty()) {
+            refreshTokenRepository.delete(token.get());
+            throw new InvalidRefreshTokenException(refreshToken);
+        }
+        return issueToken(user.get().getUserID(), user.get().getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+    }
+
+    public Duration getRefreshTTL() {
+        return refreshTTL;
     }
 
     // Rotación: se eliminan los refresh tokens previos del usuario y se crea uno nuevo.
@@ -126,7 +142,26 @@ public class AuthenticationService {
         return refreshToken.getToken();
     }
 
-    // Logout: invalida todas las sesiones de refresh del usuario.
+    // Logout: el usuario se identifica por el refresh token o, si no hay, por el
+    // JWT (que tiene que ser válido). Si no se puede identificar no hay nada que cerrar.
+    public void logout(@Nullable String refreshToken, @Nullable String jwt) {
+        String username = null;
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            username = refreshTokenRepository.findById(refreshToken).map(RefreshToken::getUser).orElse(null);
+        }
+        if (username == null && jwt != null && !jwt.isBlank()) {
+            try {
+                username = parseJWT(jwt).userID();
+            } catch (JwtException | AuthenticationException | IllegalArgumentException e) {
+                // Token inválido o caducado: no hay sesión que cerrar.
+            }
+        }
+        if (username != null) {
+            invalidateTokens(username);
+        }
+    }
+
+    // Invalida todas las sesiones de refresh del usuario.
     public void invalidateTokens(String username) {
         refreshTokenRepository.deleteAllByUser(username);
     }

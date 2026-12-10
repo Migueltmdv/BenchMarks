@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonView;
 import gal.usc.etse.es.restdemo.model.dto.User;
 import gal.usc.etse.es.restdemo.service.UserService;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
+import jakarta.validation.Valid;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -71,7 +72,7 @@ public class UserController {
     @PutMapping(path = "{userID}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('ADMIN') or (hasRole('USER') and #p0 == authentication.name)")
     @JsonView(User.Views.Public.class)
-    public ResponseEntity<User> update(@PathVariable("userID") String userID, @RequestBody User user) {
+    public ResponseEntity<User> update(@PathVariable("userID") String userID, @RequestBody @Valid User user) {
         return ResponseEntity.ok(users.update(userID, user));
     }
 

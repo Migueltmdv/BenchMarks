@@ -3,6 +3,7 @@ package gal.usc.etse.es.restdemo.model.entity;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.redis.core.RedisHash;
 import org.springframework.data.redis.core.TimeToLive;
+import org.springframework.data.redis.core.index.Indexed;
 
 /**
  * Documento Redis (no tabla SQL) que representa un refresh token.
@@ -16,7 +17,9 @@ public class RefreshToken {
     @Id
     private String token;
 
-    // Usuario propietario del refresh token.
+    // Usuario propietario del refresh token. @Indexed es necesario para que
+    // deleteAllByUser encuentre sus tokens (rotación y logout); sin él no borraba nada.
+    @Indexed
     private String user;
 
     // Segundos que Redis mantendrá vivo el documento (7 días).

@@ -3,6 +3,11 @@ package gal.usc.etse.es.restdemo.model.dto;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonView;
 import gal.usc.etse.es.restdemo.model.entity.Role;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -13,34 +18,52 @@ import java.util.stream.Collectors;
  * - @JsonAlias permite recibir 'username' al hacer login.
  * - @JsonView: Public oculta password/roles; Private (no usado) los incluye.
  * - from(entity) nunca expone la entidad ni sus relaciones JPA.
+ * - Validación: el grupo Create (registro) exige usuario y contraseña; la
+ *   política de contraseña (8+ caracteres, una mayúscula y un número) es la
+ *   misma que aplica el cliente web y se comprueba también al cambiarla.
  */
 public record User (
         @JsonView(Views.Public.class)
         @JsonAlias("username")
+        @NotBlank(message = "O nome de usuario é obrigatorio", groups = Views.Create.class)
+        @Pattern(regexp = "[a-zA-Z0-9._-]{3,30}", message = "O nome de usuario debe ter entre 3 e 30 letras, números, '.', '_' ou '-'",
+                groups = Views.Create.class)
+        @Schema(example = "alba.souto")
         String userID,
         
         @JsonView(Views.Public.class)
+        @Size(max = 60, message = "O nome admite ata 60 caracteres")
         String name,
         
         @JsonView(Views.Public.class)
+        @Size(max = 100, message = "Os apelidos admiten ata 100 caracteres")
         String lastName,
         
         @JsonView(Views.Public.class)
+        @Size(max = 60, message = "O alcume admite ata 60 caracteres")
         String nickname,
         
         @JsonView(Views.Public.class)
+        @Past(message = "A data de nacemento debe ser anterior a hoxe")
         LocalDate birthday,
         
         @JsonView(Views.Public.class)
+        @Size(max = 100, message = "A localidade admite ata 100 caracteres")
         String location,
 
         @JsonView(Views.Public.class)
+        @Size(max = 500, message = "A descrición admite ata 500 caracteres")
         String description,
         
         @JsonView(Views.Private.class)
+        @NotBlank(message = "O contrasinal é obrigatorio", groups = Views.Create.class)
+        @Size(min = 8, max = 100, message = "O contrasinal debe ter entre 8 e 100 caracteres")
+        @Pattern(regexp = "(?=.*[A-Z])(?=.*[0-9]).*", message = "O contrasinal debe ter polo menos unha maiúscula e un número")
+        @Schema(accessMode = Schema.AccessMode.WRITE_ONLY, example = "Contrasinal1")
         String password,
         
         @JsonView(Views.Private.class)
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY)
         Set<String> roles
 ) {
     public static User from(gal.usc.etse.es.restdemo.model.entity.User user) {
@@ -60,5 +83,7 @@ public record User (
     public interface Views {
         interface Public {}
         interface Private extends Public {}
+        // Grupo de validación del registro (POST /auth/register).
+        interface Create {}
     }
 }

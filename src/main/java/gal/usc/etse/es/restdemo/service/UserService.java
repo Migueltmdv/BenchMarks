@@ -13,6 +13,8 @@ import gal.usc.etse.es.restdemo.repository.RoleRepository;
 import gal.usc.etse.es.restdemo.repository.UserRepository;
 import gal.usc.etse.es.utils.patch.JsonPatch;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,11 +51,12 @@ public class UserService implements UserDetailsService {
     private final UserAvatarRepository avatars;
     private final PasswordEncoder passwordEncoder;
     private final JsonMapper mapper;
+    private final Validator validator;
 
     @Autowired
     public UserService(UserRepository userRepository, RoleRepository roleRepository, BenchRepository benchRepository,
                        BenchListRepository lists, BenchLikeRepository likes, UserAvatarRepository avatars,
-                       PasswordEncoder passwordEncoder, JsonMapper mapper) {
+                       PasswordEncoder passwordEncoder, JsonMapper mapper, Validator validator) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.benchRepository = benchRepository;
@@ -62,6 +65,7 @@ public class UserService implements UserDetailsService {
         this.avatars = avatars;
         this.passwordEncoder = passwordEncoder;
         this.mapper = mapper;
+        this.validator = validator;
     }
 
     // Punto de entrada de Spring Security para el login: usuario por userID.
@@ -116,12 +120,21 @@ public class UserService implements UserDetailsService {
     }
 
     // PATCH: aplica JSON Patch sobre el DTO y conserva el userID original.
+    // El documento que se parchea no incluye el hash de la contraseña ni los roles
+    // (así un 'test' no puede sondear el hash): una contraseña presente es nueva.
+    @Transactional
     public User update(String userID, List<JsonPatchOperation> changes) throws UsernameNotFoundException {
         User user = get(userID);
-        JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(user, JsonNode.class));
+        User document = new User(user.userID(), user.name(), user.lastName(), user.nickname(), user.birthday(),
+                user.location(), user.description(), null, null);
+        JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(document, JsonNode.class));
         User updated = mapper.convertValue(patched, User.class);
+        var violations = validator.validate(updated);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
         gal.usc.etse.es.restdemo.model.entity.User db = loadUserByUsername(userID);
-        if (updated.password() != null && !updated.password().isBlank() && !updated.password().equals(user.password())) {
+        if (updated.password() != null && !updated.password().isBlank()) {
             db.setPassword(passwordEncoder.encode(updated.password()));
         }
         if (updated.name() != null) db.setName(updated.name());

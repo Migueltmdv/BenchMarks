@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -25,6 +26,7 @@ import java.security.PrivateKey;
  *   (también dentro del jar) como desde un fichero externo (file:/ruta/keys.p12).
  */
 @Configuration
+@EnableResilientMethods // activa @Retryable y @ConcurrencyLimit de AuthenticationService.login
 public class AuthenticationConfiguration {
     @Value("${keystore.location:classpath:keys.p12}")
     private String ksLocation;
