@@ -1,41 +1,271 @@
-### Admin login
-POST http://localhost:8080/auth/login
+# Peticións de proba para o cliente HTTP de IntelliJ (unha por endpoint).
+# Execútaas en orde: os logins gardan os tokens e as altas gardan os ids creados.
+@host = http://localhost:18080
+
+### Login como user (contrasinal dos usuarios de proba: 1234)
+POST {{host}}/auth/login
 Content-Type: application/json
 
-{
-  "username": "admin",
-  "password": "1234"
-}
+{"userID": "user", "password": "1234"}
+
+> {% client.global.set("user_token", response.headers.valueOf("Authorization")); %}
+
+### Login como admin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"userID": "admin", "password": "1234"}
 
 > {% client.global.set("admin_token", response.headers.valueOf("Authorization")); %}
 
-### Get all books as admin
-GET http://localhost:8080/books
-    ?size=3
-Accept: application/hal+json
+### Rexistro dunha conta nova (contrasinal: 8+ caracteres, unha maiúscula e un número)
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{"userID": "proba.http", "name": "Proba", "password": "Contrasinal1"}
+
+### Renovar o JWT só coa cookie de refresh (a garda o propio cliente HTTP tras o login)
+POST {{host}}/auth/refresh
+
+> {% client.global.set("user_token", response.headers.valueOf("Authorization")); %}
+
+### Bancos: listado paxinado e ordenado polos máis valorados
+GET {{host}}/benches?size=5&sort=-reviews
+Authorization: {{user_token}}
+
+### Bancos: busca por texto
+GET {{host}}/benches?q=wood&size=5
+Authorization: {{user_token}}
+
+### Bancos: paxinación por cursor
+GET {{host}}/benches/cursor?limit=5
+Authorization: {{user_token}}
+
+### Bancos: un banco
+GET {{host}}/benches/8
+Authorization: {{user_token}}
+
+### Bancos: alta (o usuario queda como propietario)
+POST {{host}}/benches
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"cords": "42.8805,-8.5460", "type": "Pedra"}
+
+> {% client.global.set("bench_id", response.body.benchID); %}
+
+### Bancos: edición con JSON Patch (só o propietario ou un ADMIN)
+PATCH {{host}}/benches/{{bench_id}}
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/type", "value": "Madeira"}]
+
+### Bancos: like (idempotente)
+PUT {{host}}/benches/{{bench_id}}/like
+Authorization: {{user_token}}
+
+### Bancos: quitar o like (idempotente)
+DELETE {{host}}/benches/{{bench_id}}/like
+Authorization: {{user_token}}
+
+### Bancos: ids dos bancos con like
+GET {{host}}/benches/liked
+Authorization: {{user_token}}
+
+### Favoritos: engadir
+POST {{host}}/benches/{{bench_id}}/favorite
+Authorization: {{user_token}}
+
+### Favoritos: listar
+GET {{host}}/benches/favorites
+Authorization: {{user_token}}
+
+### Favoritos: quitar
+DELETE {{host}}/benches/{{bench_id}}/favorite
+Authorization: {{user_token}}
+
+### Valoracións: alta
+POST {{host}}/valoraciones
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"benchOfReview": {"benchID": {{bench_id}}}, "mark": 8, "note": "Cómodo e á sombra"}
+
+> {% client.global.set("review_id", response.body.reviewId); %}
+
+### Valoracións: dun banco
+GET {{host}}/valoraciones?benchId={{bench_id}}&size=20
+Authorization: {{user_token}}
+
+### Valoracións: unha valoración
+GET {{host}}/valoraciones/{{review_id}}
+Authorization: {{user_token}}
+
+### Valoracións: edición (só o autor ou un ADMIN)
+PATCH {{host}}/valoraciones/{{review_id}}
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/mark", "value": 9}]
+
+### Valoracións: borrar (só o autor ou un ADMIN)
+DELETE {{host}}/valoraciones/{{review_id}}
+Authorization: {{user_token}}
+
+### Fotos: subir un PNG de 1×1 en Base64
+POST {{host}}/photos
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"}
+
+> {% client.global.set("photo_id", response.body.photoID); %}
+
+### Fotos: listado de metadatos
+GET {{host}}/photos?size=5
+Authorization: {{user_token}}
+
+### Fotos: metadatos dunha foto
+GET {{host}}/photos/{{photo_id}}
+Authorization: {{user_token}}
+
+### Fotos: imaxe (pública)
+GET {{host}}/photos/{{photo_id}}/image
+
+### Fotos: editar metadatos (só quen a subiu ou un ADMIN)
+PATCH {{host}}/photos/{{photo_id}}
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/resolution", "value": "1x1"}]
+
+### Fotos: borrar (409 se aínda a usa un banco ou unha valoración)
+DELETE {{host}}/photos/{{photo_id}}
+Authorization: {{user_token}}
+
+### Listas: crear
+POST {{host}}/bench-lists
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"name": "Para ler ao sol", "publicList": true, "benchId": {{bench_id}}}
+
+> {% client.global.set("list_id", response.body.id); %}
+
+### Listas: as miñas
+GET {{host}}/bench-lists/mine
+Authorization: {{user_token}}
+
+### Listas: públicas
+GET {{host}}/bench-lists/public
+Authorization: {{user_token}}
+
+### Listas: gardadas
+GET {{host}}/bench-lists/saved
+Authorization: {{user_token}}
+
+### Listas: unha lista
+GET {{host}}/bench-lists/{{list_id}}
+Authorization: {{user_token}}
+
+### Listas: renomear
+PATCH {{host}}/bench-lists/{{list_id}}
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/name", "value": "Lecturas ao sol"}]
+
+### Listas: engadir un banco
+PUT {{host}}/bench-lists/{{list_id}}/benches/3
+Authorization: {{user_token}}
+
+### Listas: quitar un banco
+DELETE {{host}}/bench-lists/{{list_id}}/benches/3
+Authorization: {{user_token}}
+
+### Listas: gardar unha lista pública allea (como admin)
+PUT {{host}}/bench-lists/{{list_id}}/saved
 Authorization: {{admin_token}}
 
-### Get a book as admin
-GET http://localhost:8080/books/978-0544003415
-Accept: application/hal+json
+### Listas: deixar de gardala
+DELETE {{host}}/bench-lists/{{list_id}}/saved
 Authorization: {{admin_token}}
 
-### Get all users as admin v0
-GET http://localhost:8080/users
-Accept: application/json
+### Listas: borrar
+DELETE {{host}}/bench-lists/{{list_id}}
+Authorization: {{user_token}}
+
+### Bancos: borrar (só o propietario ou un ADMIN)
+DELETE {{host}}/benches/{{bench_id}}
+Authorization: {{user_token}}
+
+### Usuarios: listado v0 (sen paxinar)
+GET {{host}}/users
 Authorization: {{admin_token}}
 API-Version: 0
 
-### Get all users as admin v1
-GET http://localhost:8080/users
-Accept: application/json
+### Usuarios: listado v1 (paxinado)
+GET {{host}}/users?size=5&sort=userID
 Authorization: {{admin_token}}
 API-Version: 1
 
-### Admin logout
-POST http://localhost:8080/auth/logout
+### Usuarios: un usuario
+GET {{host}}/users/alba.souto
+Authorization: {{user_token}}
+
+### Usuarios: editar o propio perfil
+PUT {{host}}/users/user
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"location": "Santiago de Compostela"}
+
+### Usuarios: editar con JSON Patch
+PATCH {{host}}/users/user
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/nickname", "value": "user"}]
+
+### Perfís: buscar persoas
+GET {{host}}/users/search?q=alba
+Authorization: {{user_token}}
+
+### Perfís: perfil público
+GET {{host}}/users/alba.souto/profile
+Authorization: {{user_token}}
+
+### Perfís: resumo
+GET {{host}}/users/user/summary
+Authorization: {{user_token}}
+
+### Perfís: subir foto de perfil (multipart, campo 'photo')
+PUT {{host}}/users/user/avatar
+Authorization: {{user_token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="photo"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ../main/resources/static/img/img1.jpg
+--boundary--
+
+### Perfís: foto de perfil (pública)
+GET {{host}}/users/user/avatar
+
+### Perfís: borrar foto de perfil
+DELETE {{host}}/users/user/avatar
+Authorization: {{user_token}}
+
+### Usuarios: borrar a conta de proba (como admin)
+DELETE {{host}}/users/proba.http
 Authorization: {{admin_token}}
 
-### Admin refresh
-POST http://localhost:8080/auth/refresh
-Authorization: {{admin_token}}
+### Pechar sesión (borra a cookie de refresh)
+POST {{host}}/auth/logout
+Authorization: {{user_token}}
+
+### Estado do servizo (público)
+GET {{host}}/actuator/health

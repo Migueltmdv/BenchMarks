@@ -2,7 +2,7 @@
 -- FOTOS DE EJEMPLO (solo metadatos).
 -- La columna image_data (bytea) queda a NULL: el frontend usa las
 -- imágenes estáticas /img/imgN.jpg cuando el banco no tiene foto real.
--- Se ejecuta antes que books.sql y authors.sql, que referencian photo_id.
+-- Se ejecuta antes que benches.sql y reviews.sql, que referencian photo_id.
 -- ============================================================
 
 DO $$

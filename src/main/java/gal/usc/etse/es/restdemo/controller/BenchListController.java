@@ -4,6 +4,8 @@ import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
 import gal.usc.etse.es.restdemo.model.dto.BenchListView;
 import gal.usc.etse.es.restdemo.service.BenchListService;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -19,6 +21,7 @@ import java.util.List;
 @RestController
 @RequestMapping(path = "/bench-lists", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasAnyRole('USER','ADMIN')")
+@Tag(name = "Listas", description = "Listas de bancos propias, públicas e gardadas")
 public class BenchListController {
     private final BenchListService lists;
 
@@ -26,26 +29,31 @@ public class BenchListController {
         this.lists = lists;
     }
 
+    @Operation(summary = "As miñas listas")
     @GetMapping("/mine")
     public List<BenchListView> own(Principal principal) {
         return lists.own(principal.getName());
     }
 
+    @Operation(summary = "Listas públicas gardadas")
     @GetMapping("/saved")
     public List<BenchListView> saved(Principal principal) {
         return lists.saved(principal.getName());
     }
 
+    @Operation(summary = "Listas públicas")
     @GetMapping("/public")
     public List<BenchListView> publicLists() {
         return lists.publicLists();
     }
 
+    @Operation(summary = "Obter unha lista", description = "Só se é pública ou propia.")
     @GetMapping("/{id}")
     public BenchListView get(@PathVariable("id") Long id, Principal principal) {
         return lists.get(id, principal.getName());
     }
 
+    @Operation(summary = "Crear unha lista", description = "Opcionalmente cun primeiro banco (benchId).")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BenchListView> create(@Valid @RequestBody CreateList body, Principal principal)
             throws BenchNotFoundException {
@@ -54,17 +62,20 @@ public class BenchListController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "Renomear ou cambiar a visibilidade (JSON Patch)", description = "Só /name e /publicList.")
     @PatchMapping(path = "/{id}", consumes = "application/json-patch+json")
     public BenchListView patch(@PathVariable("id") Long id, @RequestBody List<JsonPatchOperation> operations, Principal principal) {
         return lists.patch(id, principal.getName(), operations);
     }
 
+    @Operation(summary = "Borrar unha lista propia")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable("id") Long id, Principal principal) {
         lists.delete(id, principal.getName());
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Engadir un banco a unha lista propia", description = "Idempotente.")
     @PutMapping("/{id}/benches/{benchId}")
     public ResponseEntity<Void> addBench(@PathVariable("id") Long id, @PathVariable("benchId") Long benchId, Principal principal)
             throws BenchNotFoundException {
@@ -72,18 +83,21 @@ public class BenchListController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Quitar un banco dunha lista propia")
     @DeleteMapping("/{id}/benches/{benchId}")
     public ResponseEntity<Void> removeBench(@PathVariable("id") Long id, @PathVariable("benchId") Long benchId, Principal principal) {
         lists.removeBench(id, principal.getName(), benchId);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Gardar unha lista pública allea")
     @PutMapping("/{id}/saved")
     public ResponseEntity<Void> save(@PathVariable("id") Long id, Principal principal) {
         lists.savePublic(id, principal.getName());
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Deixar de gardar unha lista")
     @DeleteMapping("/{id}/saved")
     public ResponseEntity<Void> unsave(@PathVariable("id") Long id, Principal principal) {
         lists.unsave(id, principal.getName());

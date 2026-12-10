@@ -1,6 +1,6 @@
 -- ============================================================
 -- BANCOS DE EJEMPLO (tabla 'benches').
--- El fichero conserva el nombre 'books.sql' del proyecto original.
+-- (La clave 'books' de demo_seed conserva el nombre antiguo del fichero para no resembrar.)
 -- 'cords' es "latitud,longitud" y 'likes' es el contador de "me gusta".
 -- No se asigna photo_id: estos bancos usan la imagen de fallback del frontend.
 -- ============================================================

@@ -1,6 +1,6 @@
 -- ============================================================
 -- VALORACIONES DE EJEMPLO (tabla 'valoraciones').
--- El fichero conserva el nombre 'authors.sql' del proyecto original.
+-- (Las claves 'authors*' de demo_seed conservan el nombre antiguo del fichero.)
 -- Cada fila referencia un usuario (reviewer_id), un banco (bench_id)
 -- y una foto (photo_id), todos existentes en los scripts anteriores.
 -- 'mark' debe estar entre 0 y 10; 'date' es la fecha de la reseña.

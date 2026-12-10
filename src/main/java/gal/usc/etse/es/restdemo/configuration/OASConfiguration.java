@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.info.Contact;
 import io.swagger.v3.oas.annotations.info.Info;
-import io.swagger.v3.oas.annotations.info.License;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.security.SecuritySchemes;
@@ -14,60 +13,49 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 
 /**
- * Metadatos de OpenAPI: título, contacto, licencia y servidores.
+ * Metadatos de OpenAPI: título, descripción y servidores.
  * Declara el esquema de seguridad 'jwt' (Bearer) para que Swagger pueda
- * autenticarse y probar los endpoints protegidos.
+ * autenticarse y probar los endpoints protegidos. Los endpoints públicos
+ * (login, registro, refresh, imágenes...) lo anulan con @SecurityRequirements.
  */
 @Configuration
 @SecuritySchemes({
         @SecurityScheme(
                 type = SecuritySchemeType.HTTP,
                 name = "jwt",
-                description = "Standard JWT token authentication",
+                description = "JWT obtido en POST /auth/login (cabeceira Authorization: Bearer <token>)",
                 in = SecuritySchemeIn.HEADER,
                 paramName = HttpHeaders.AUTHORIZATION,
-                scheme = "Bearer",
+                scheme = "bearer",
                 bearerFormat = "JWT"
         )
 })
 
 @OpenAPIDefinition(
         info = @Info(
-                title = "REST API de exemplo",
-                description = "REST API de exemplo para Enxeñaria de Servizos",
-                summary = """
-                            Esta é unha API de exemplo para Enxeñaria de servizos.
-                            Todos os endpoits son de mentira, e o seu obxectivo e amosarvos
-                            un exemplo de como desenvolver unha API con Spring Boot
+                title = "BenchMarks API",
+                description = """
+                        API REST de BenchMarks para descubrir, valorar e gardar bancos públicos.
+                        Os erros responden sempre co formato Problem Details (RFC 9457).
                         """,
-                contact = @Contact(
-                        name = "Victor Gallego",
-                        email = "victorjose.gallego@usc.gal"
-                ),
-                license = @License(
-                        name = "Apache 2.0",
-                        identifier = "Apache-2.0",
-                        url = "https://spdx.org/licenses/Apache-2.0.html"
-                ),
-                version = "0.1.0"
+                summary = "Bancos públicos, valoracións, fotos, listas e perfís de usuario",
+                contact = @Contact(name = "Equipo BenchMarks · Enxeñaría de Servizos (USC)"),
+                version = "1.0.0"
         ),
         servers = {
                 @Server(
-                        url = "http://localhost:18080",
-                        description = "API para desenvolvemento"
+                        url = "/",
+                        description = "Este servidor"
                 ),
                 @Server(
-                        url = "https://api.example.app",
-                        description = "API de produción"
+                        url = "http://localhost:18080",
+                        description = "Desenvolvemento local"
                 )
         },
         security = {
                 @SecurityRequirement(
                         name = "jwt"
-                ),
-                @SecurityRequirement(
-                        name = "refresh"
-                ),
+                )
         }
 )
 public class OASConfiguration {
