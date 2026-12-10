@@ -7,17 +7,9 @@ const listVisibility = document.getElementById('benchListVisibility');
 const listDialogError = document.getElementById('benchListDialogError');
 const listsStatus = document.getElementById('listsStatus');
 
-function listError(error) {
-  try {
-    const body = JSON.parse(error.message);
-    return body.detail || body.message || body.error || 'Non se puido completar a operación.';
-  } catch {
-    return error.message;
-  }
-}
-
 async function loadLists() {
   const session = token();
+  if (!document.querySelector('#myLists > *, #publicLists > *')) flash(listsStatus, 'Cargando listas…', 'info');
   try {
     const [own, saved, publicLists] = await Promise.all([
       api(benchListsPath + '/mine'),
@@ -25,6 +17,7 @@ async function loadLists() {
       api(benchListsPath + '/public')
     ]);
     if (session !== token()) return;
+    flash(listsStatus, '');
     const savedIds = new Set(saved.map(list => list.id));
     renderListGrid('myLists', [
       ...own.map(list => ({list, kind: 'own'})),
@@ -33,7 +26,7 @@ async function loadLists() {
     renderListGrid('publicLists', publicLists.map(list => ({list, kind: 'public'})),
       'Aínda non hai listas públicas.', savedIds);
   } catch (error) {
-    if (session === token()) listsStatus.textContent = listError(error);
+    if (session === token()) flash(listsStatus, errorText(error), 'error');
   }
 }
 
@@ -58,7 +51,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
     details.innerHTML = `
       <summary class="cursor-pointer">
         <strong>${esc(list.name)}</strong>
-        <span class="ml-1 text-xs text-slate-600">${label[kind]} · ${list.benches.length} bancos</span>
+        <span class="ml-1 text-xs text-slate-600">${label[kind]} · ${countLabel(list.benches.length, 'banco', 'bancos')}</span>
       </summary>
       <p class="mt-2 text-sm text-slate-600">${kind === 'own' ? (list.publicList ? 'Pública' : 'Privada') :
         'De <button type="button" class="listOwner font-medium text-emerald-950 hover:underline">@' + esc(list.ownerId) + '</button>'}</p>
@@ -90,7 +83,8 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
       photoButton.append(photo, caption);
       item.append(photoButton);
       if (kind === 'own') {
-        listButton(item, 'Quitar', button => listAction(button, list.id + '/benches/' + bench.benchID, 'DELETE', 'Banco retirado.'));
+        listButton(item, 'Quitar', button => listAction(button, list.id + '/benches/' + bench.benchID, 'DELETE', 'Banco quitado da lista.'))
+          .setAttribute('aria-label', 'Quitar ' + label + ' da lista «' + list.name + '»');
       }
       items.append(item);
     }
@@ -103,8 +97,8 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
     const actions = details.querySelector('[data-list-actions]');
     if (kind === 'own') {
       listButton(actions, 'Editar', () => openListDialog({list}));
-      listButton(actions, 'Eliminar lista', button => {
-        if (confirm('Eliminar a lista «' + list.name + '»?')) listAction(button, list.id, 'DELETE', 'Lista eliminada.');
+      listButton(actions, 'Eliminar lista', async button => {
+        if (await confirmAction('Queres eliminar a lista «' + list.name + '»?', 'Eliminar')) listAction(button, list.id, 'DELETE', 'Lista eliminada.');
       });
     } else if (list.ownerId !== currentUserID()) {
       const saved = kind === 'saved' || savedIds.has(list.id);
@@ -122,18 +116,19 @@ function listButton(container, label, action) {
   button.textContent = label;
   button.addEventListener('click', () => action(button));
   container.append(button);
+  return button;
 }
 
 async function listAction(button, path, method, success) {
-  button.disabled = true;
+  setBusy(button, true);
   try {
     await api(benchListsPath + '/' + path, {method});
-    listsStatus.textContent = success;
+    msg(success, 'success');
     await loadLists();
   } catch (error) {
-    listsStatus.textContent = listError(error);
+    msg(errorText(error));
   } finally {
-    button.disabled = false;
+    setBusy(button, false);
   }
 }
 
@@ -154,25 +149,37 @@ async function openListDialog({benchId, list} = {}) {
       list ? 'Editar lista' : benchId ? 'Engadir banco #' + benchId + ' a unha lista' : 'Nova lista';
     const existing = document.getElementById('existingListField');
     existing.classList.toggle('hidden', !benchId || !own.length);
-    listPicker.replaceChildren(...own.map(item => new Option(item.name, item.id)), new Option('Crear unha lista', ''));
+    // As listas que xa teñen o banco aparecen desactivadas.
+    listPicker.replaceChildren(...own.map(item => {
+      const included = item.benches.some(bench => bench.benchID === benchId);
+      const option = new Option(item.name + (included ? ' (xa está nela)' : ''), item.id);
+      option.disabled = included;
+      return option;
+    }), new Option('Crear unha lista', ''));
+    listPicker.value = listPicker.querySelector('option:not(:disabled)').value;
     if (list) {
       listName.value = list.name;
       listVisibility.value = list.publicList ? 'public' : 'private';
     }
-    showListDetails(!benchId || !own.length);
+    showListDetails(!benchId || !listPicker.value);
     listPicker.onchange = () => showListDetails(!listPicker.value);
     listForm.onsubmit = async event => {
       event.preventDefault();
       const submit = listForm.querySelector('[type="submit"]');
-      submit.disabled = true;
-      listDialogError.textContent = '';
+      const name = listName.value.trim();
+      if (!(benchId && listPicker.value) && !name) {
+        fieldError(listName, 'Introduce un nome para a lista.');
+        return;
+      }
+      setBusy(submit, true);
+      flash(listDialogError, '');
       try {
+        let success;
         if (benchId && listPicker.value) {
           await api(benchListsPath + '/' + listPicker.value + '/benches/' + benchId, {method:'PUT'});
+          success = 'Engadido á lista «' + listPicker.selectedOptions[0].text + '».';
         } else {
-          const name = listName.value.trim();
           const publicList = listVisibility.value === 'public';
-          if (!name) throw new Error('Introduce un nome para a lista.');
           if (list) {
             await api(benchListsPath + '/' + list.id, {
               method:'PATCH',
@@ -185,23 +192,20 @@ async function openListDialog({benchId, list} = {}) {
           } else {
             await api(benchListsPath, {method:'POST', body:JSON.stringify({name, publicList, benchId})});
           }
+          success = list ? 'Lista actualizada.' : benchId ? 'Creouse a lista «' + name + '» co banco.' : 'Lista «' + name + '» creada.';
         }
         listDialog.close();
-        if (benchId) {
-          msg('Banco gardado na lista.', 'text-green-600');
-        } else {
-          listsStatus.textContent = list ? 'Lista actualizada.' : 'Lista creada.';
-          await loadLists();
-        }
+        msg(success, 'success');
+        if (!document.getElementById('listsTab').classList.contains('hidden')) await loadLists();
       } catch (error) {
-        listDialogError.textContent = listError(error);
+        showFormError(listForm, listDialogError, error);
       } finally {
-        submit.disabled = false;
+        setBusy(submit, false);
       }
     };
-    listDialog.showModal();
+    openDialog(listDialog);
   } catch (error) {
-    if (session === token()) msg(listError(error));
+    if (session === token()) msg(errorText(error));
   }
 }
 
