@@ -2,6 +2,8 @@ package gal.usc.etse.es.restdemo.model.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import java.util.Objects;
 
 /**
@@ -36,6 +38,13 @@ public class Bench {
     @OneToOne(fetch = FetchType.EAGER, cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "photo_id")
     private Photo photo;
+
+    // Usuario que dio de alta el banco: solo él (o un ADMIN) puede editarlo o borrarlo.
+    // Es null en bancos sin propietario conocido; si se borra el usuario, queda a null.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private User owner;
 
     public static Bench from(gal.usc.etse.es.restdemo.model.dto.Bench benchDTO) {
         return from(benchDTO, null);
@@ -78,6 +87,9 @@ public class Bench {
 
     public Photo getPhoto() { return photo; }
     public Bench setPhoto(Photo photo) { this.photo = photo; return this; }
+
+    public User getOwner() { return owner; }
+    public Bench setOwner(User owner) { this.owner = owner; return this; }
 
     // Identidad por ID: necesaria para que funcione Set<Bench> en User.favoriteBenches.
     @Override

@@ -44,6 +44,13 @@ public interface BenchRepository extends JpaRepository<Bench, Long> {
     @Query(value = "select bench_id from benches where bench_id = :id for update", nativeQuery = true)
     Optional<Long> lockById(@Param("id") Long id);
 
+    boolean existsByPhoto_PhotoID(Long photoId);
+
+    // Al borrar un usuario sus bancos se conservan sin propietario (solo un ADMIN podrá editarlos).
+    @Modifying
+    @Query(value = "UPDATE benches SET owner_id = NULL WHERE owner_id = :userId", nativeQuery = true)
+    void clearOwner(@Param("userId") String userId);
+
     @Modifying
     @Query(value = "DELETE FROM user_favorite_benches WHERE bench_id = :benchId", nativeQuery = true)
     void deleteFavoritesByBenchId(@Param("benchId") Long benchId);

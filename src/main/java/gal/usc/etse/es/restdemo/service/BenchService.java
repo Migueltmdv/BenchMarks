@@ -1,15 +1,19 @@
 package gal.usc.etse.es.restdemo.service;
 
 import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
+import gal.usc.etse.es.restdemo.exception.PhotoNotFoundException;
 import gal.usc.etse.es.restdemo.model.dto.Bench;
 import gal.usc.etse.es.restdemo.model.dto.BenchCursorPage;
 import gal.usc.etse.es.restdemo.repository.BenchLikeRepository;
 import gal.usc.etse.es.restdemo.repository.BenchListRepository;
 import gal.usc.etse.es.restdemo.repository.BenchRepository;
 import gal.usc.etse.es.restdemo.repository.PhotoRepository;
+import gal.usc.etse.es.restdemo.repository.UserRepository;
 import gal.usc.etse.es.restdemo.repository.ValoracionRepository;
 import gal.usc.etse.es.utils.patch.JsonPatch;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +21,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,6 +34,7 @@ import java.util.List;
  * Lógica de negocio de bancos: alta, consulta con filtros, edición con
  * JSON Patch, likes y borrado. El borrado es transaccional y elimina antes
  * las filas relacionadas (valoraciones, favoritos y likes) para no violar FKs.
+ * Solo el propietario del banco (quien lo creó) o un ADMIN pueden editarlo o borrarlo.
  */
 @Service
 @NullMarked
@@ -37,36 +44,59 @@ public class BenchService {
     private final BenchLikeRepository likes;
     private final PhotoRepository photos;
     private final ValoracionRepository reviews;
+    private final UserRepository users;
     private final JsonMapper mapper;
+    private final Validator validator;
 
     @Autowired
     public BenchService(BenchRepository benches, BenchListRepository lists, BenchLikeRepository likes,
-                        PhotoRepository photos, ValoracionRepository reviews, JsonMapper mapper) {
+                        PhotoRepository photos, ValoracionRepository reviews, UserRepository users,
+                        JsonMapper mapper, Validator validator) {
         this.benches = benches;
         this.lists = lists;
         this.likes = likes;
         this.photos = photos;
         this.reviews = reviews;
+        this.users = users;
         this.mapper = mapper;
+        this.validator = validator;
     }
 
     // Alta: el cliente solo envía el id de una foto ya subida (o null).
-    public Bench addBench(Bench bench) {
-        gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(bench);
+    // El usuario autenticado queda como propietario del banco.
+    @Transactional
+    public Bench addBench(Bench bench, String userId, boolean admin) throws PhotoNotFoundException {
+        gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(bench, userId, admin);
         var entity = gal.usc.etse.es.restdemo.model.entity.Bench.from(bench, photo);
         entity.setBenchID(null);
         entity.setLikes(0);
+        entity.setCords(normalizeCords(bench.cords()));
+        entity.setType(bench.type().strip());
+        entity.setOwner(users.getReferenceById(userId));
         var saved = benches.save(entity);
         return Bench.from(saved);
     }
 
-    // Convierte el photoID del DTO en la entidad Photo persistida.
-    private gal.usc.etse.es.restdemo.model.entity.Photo resolvePhoto(Bench bench) {
+    // Convierte el photoID del DTO en la entidad Photo persistida. La foto tiene
+    // que existir y haberla subido el propio usuario (salvo ADMIN).
+    private gal.usc.etse.es.restdemo.model.entity.@Nullable Photo resolvePhoto(Bench bench, String userId, boolean admin)
+            throws PhotoNotFoundException {
         if (bench.photo() == null || bench.photo().photoID() == null) return null;
-        return photos.findById(bench.photo().photoID()).orElse(null);
+        Long photoId = bench.photo().photoID();
+        var photo = photos.findById(photoId).orElseThrow(() -> new PhotoNotFoundException(photoId));
+        if (!admin && (photo.getUploader() == null || !userId.equals(photo.getUploader().getUserID()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Só podes usar fotos que subiches ti");
+        }
+        return photo;
+    }
+
+    // "42.88, -8.54" -> "42.88,-8.54"
+    private static String normalizeCords(String cords) {
+        return cords.replaceAll("\\s+", "");
     }
 
     // Listado con búsqueda libre (q), filtro por tipo o sin filtros.
+    @Transactional(readOnly = true)
     public Page<Bench> getBenches(@Nullable String type, @Nullable String q, PageRequest page) {
         if (page.getSort().equals(Sort.by(Sort.Order.desc("reviews")))) {
             return benches.findByMostReviews(
@@ -84,6 +114,7 @@ public class BenchService {
         return benches.findAll(page).map(Bench::from);
     }
 
+    @Transactional(readOnly = true)
     public BenchCursorPage getBenchesAfter(@Nullable Long cursor, int limit) {
         PageRequest request = PageRequest.of(0, limit, Sort.by("benchID"));
         var result = cursor == null ? benches.findAllBy(request) : benches.findByBenchIDGreaterThan(cursor, request);
@@ -93,26 +124,35 @@ public class BenchService {
         return new BenchCursorPage(data, nextCursor);
     }
 
+    @Transactional(readOnly = true)
     public Bench getBench(Long id) throws BenchNotFoundException {
         return benches.findById(id).map(Bench::from).orElseThrow(() -> new BenchNotFoundException(id));
     }
 
-    // Edición parcial: entidad -> DTO -> JSON -> aplicar parche -> DTO -> entidad.
+    // Edición parcial: entidad -> DTO -> JSON -> aplicar parche -> DTO -> validar -> entidad.
     @Transactional
-    public Bench updateBench(Long id, List<JsonPatchOperation> changes) throws BenchNotFoundException {
+    public Bench updateBench(Long id, List<JsonPatchOperation> changes, String userId, boolean admin)
+            throws BenchNotFoundException, PhotoNotFoundException {
         var current = lockBench(id);
+        checkOwner(current, userId, admin, "Só quen creou o banco ou un administrador poden editalo");
         Bench bench = Bench.from(current);
         JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(bench, JsonNode.class));
         Bench updated = mapper.convertValue(patched, Bench.class);
-        current.setType(updated.type());
-        current.setCords(updated.cords());
-        gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(updated);
-        if (photo != null) {
-            current.setPhoto(photo);
+        var violations = validator.validate(updated);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
+        current.setType(updated.type().strip());
+        current.setCords(normalizeCords(updated.cords()));
+        Long currentPhotoId = current.getPhoto() == null ? null : current.getPhoto().getPhotoID();
+        if (updated.photo() != null && updated.photo().photoID() != null && !updated.photo().photoID().equals(currentPhotoId)) {
+            current.setPhoto(resolvePhoto(updated, userId, admin));
         }
         return Bench.from(current);
     }
 
+    // Like idempotente: la restricción única (bench_id, user_id) evita duplicados
+    // y el contador solo sube si se insertó la fila.
     @Transactional
     public Bench likeBench(Long id, String userId) throws BenchNotFoundException {
         var entity = lockBench(id);
@@ -122,6 +162,17 @@ public class BenchService {
         return Bench.from(entity);
     }
 
+    // Quitar el like también es idempotente: solo baja el contador si existía.
+    @Transactional
+    public Bench unlikeBench(Long id, String userId) throws BenchNotFoundException {
+        var entity = lockBench(id);
+        if (likes.unregister(id, userId) == 1) {
+            entity.setLikes(Math.max(0, (entity.getLikes() == null ? 0 : entity.getLikes()) - 1));
+        }
+        return Bench.from(entity);
+    }
+
+    @Transactional(readOnly = true)
     public List<Long> getLikedBenchIds(String userId) {
         return likes.findBenchIdsByUser(userId);
     }
@@ -131,11 +182,18 @@ public class BenchService {
         return benches.findById(id).orElseThrow(() -> new BenchNotFoundException(id));
     }
 
+    private static void checkOwner(gal.usc.etse.es.restdemo.model.entity.Bench bench, String userId, boolean admin, String message) {
+        if (!admin && (bench.getOwner() == null || !userId.equals(bench.getOwner().getUserID()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+        }
+    }
+
     // El modelo no tiene lados inversos con cascade, así que el borrado
     // se hace a mano y dentro de una transacción para no dejar FKs huérfanas.
     @Transactional
-    public void deleteBench(Long id) throws BenchNotFoundException {
+    public void deleteBench(Long id, String userId, boolean admin) throws BenchNotFoundException {
         var bench = lockBench(id);
+        checkOwner(bench, userId, admin, "Só quen creou o banco ou un administrador poden borralo");
 
         // Borra primero las filas que referencian al banco para no violar las claves foráneas.
         reviews.deleteByBenchOfReview_BenchID(id);

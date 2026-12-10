@@ -23,4 +23,6 @@ public interface ValoracionRepository extends JpaRepository<Valoracion, Long> {
     @EntityGraph(attributePaths = "benchOfReview")
     List<Valoracion> findByReviewer_UserIDOrderByDateDescReviewIdDesc(String userId);
     void deleteByBenchOfReview_BenchID(Long benchId);
+    void deleteByReviewer_UserID(String userId);
+    boolean existsByPhoto_PhotoID(Long photoId);
 }

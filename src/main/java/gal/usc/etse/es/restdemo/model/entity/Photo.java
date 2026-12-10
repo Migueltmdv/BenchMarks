@@ -3,6 +3,8 @@ package gal.usc.etse.es.restdemo.model.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /**
  * Entidad de foto (tabla 'photos').
@@ -33,6 +35,12 @@ public class Photo {
     // mediante GET /photos/{id}/image.
     @Column(name = "image_data", columnDefinition = "bytea")
     private byte[] imageData;
+
+    // Usuario que subió la foto: solo él (o un ADMIN) puede modificarla o borrarla.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "uploader_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private User uploader;
 
     public static Photo from(gal.usc.etse.es.restdemo.model.dto.Photo photoDTO) {
         if (photoDTO == null) return null;
@@ -65,4 +73,7 @@ public class Photo {
 
     public byte[] getImageData() { return imageData; }
     public Photo setImageData(byte[] imageData) { this.imageData = imageData; return this; }
+
+    public User getUploader() { return uploader; }
+    public Photo setUploader(User uploader) { this.uploader = uploader; return this; }
 }

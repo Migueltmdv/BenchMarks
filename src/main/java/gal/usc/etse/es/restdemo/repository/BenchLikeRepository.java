@@ -21,6 +21,11 @@ public interface BenchLikeRepository extends JpaRepository<BenchLike, Long> {
             """, nativeQuery = true)
     int register(@Param("benchId") Long benchId, @Param("userId") String userId);
 
+    // Quita el like del usuario; devuelve 1 si existía y 0 si no (operación idempotente).
+    @Modifying
+    @Query(value = "delete from bench_likes where bench_id = :benchId and user_id = :userId", nativeQuery = true)
+    int unregister(@Param("benchId") Long benchId, @Param("userId") String userId);
+
     @Query("select vote.bench.benchID from BenchLike vote where vote.user.userID = :userId")
     List<Long> findBenchIdsByUser(@Param("userId") String userId);
 

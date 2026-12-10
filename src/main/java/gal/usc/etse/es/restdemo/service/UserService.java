@@ -9,8 +9,11 @@ import gal.usc.etse.es.restdemo.repository.BenchListRepository;
 import gal.usc.etse.es.restdemo.repository.BenchLikeRepository;
 import gal.usc.etse.es.restdemo.repository.UserAvatarRepository;
 import gal.usc.etse.es.restdemo.repository.BenchRepository;
+import gal.usc.etse.es.restdemo.repository.PhotoRepository;
+import gal.usc.etse.es.restdemo.repository.RefreshTokenRepository;
 import gal.usc.etse.es.restdemo.repository.RoleRepository;
 import gal.usc.etse.es.restdemo.repository.UserRepository;
+import gal.usc.etse.es.restdemo.repository.ValoracionRepository;
 import gal.usc.etse.es.utils.patch.JsonPatch;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
 import jakarta.validation.ConstraintViolationException;
@@ -49,6 +52,9 @@ public class UserService implements UserDetailsService {
     private final BenchListRepository lists;
     private final BenchLikeRepository likes;
     private final UserAvatarRepository avatars;
+    private final ValoracionRepository reviews;
+    private final PhotoRepository photos;
+    private final RefreshTokenRepository refreshTokens;
     private final PasswordEncoder passwordEncoder;
     private final JsonMapper mapper;
     private final Validator validator;
@@ -56,6 +62,7 @@ public class UserService implements UserDetailsService {
     @Autowired
     public UserService(UserRepository userRepository, RoleRepository roleRepository, BenchRepository benchRepository,
                        BenchListRepository lists, BenchLikeRepository likes, UserAvatarRepository avatars,
+                       ValoracionRepository reviews, PhotoRepository photos, RefreshTokenRepository refreshTokens,
                        PasswordEncoder passwordEncoder, JsonMapper mapper, Validator validator) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -63,6 +70,9 @@ public class UserService implements UserDetailsService {
         this.lists = lists;
         this.likes = likes;
         this.avatars = avatars;
+        this.reviews = reviews;
+        this.photos = photos;
+        this.refreshTokens = refreshTokens;
         this.passwordEncoder = passwordEncoder;
         this.mapper = mapper;
         this.validator = validator;
@@ -75,11 +85,13 @@ public class UserService implements UserDetailsService {
     }
 
     // v0 del listado: todos los usuarios (sin paginar).
+    @Transactional(readOnly = true)
     public List<User> get() {
         return userRepository.findAll().stream().map(User::from).toList();
     }
 
     // v1 del listado: página de usuarios.
+    @Transactional(readOnly = true)
     public Page<User> get(PageRequest page) {
         return userRepository.findAll(page).map(User::from);
     }
@@ -89,6 +101,7 @@ public class UserService implements UserDetailsService {
     }
 
     // Registro: comprueba duplicado, codifica la contraseña y asigna rol USER.
+    @Transactional
     public User create(User user) throws DuplicateUserException {
         var dbUser = userRepository.findByUserID(user.userID());
         if (dbUser.isPresent()) {
@@ -105,6 +118,7 @@ public class UserService implements UserDetailsService {
     }
 
     // PUT: solo sobrescribe los campos que llegan con valor.
+    @Transactional
     public User update(String userID, User changes) {
         gal.usc.etse.es.restdemo.model.entity.User db = loadUserByUsername(userID);
         if (changes.name() != null) db.setName(changes.name());
@@ -154,6 +168,8 @@ public class UserService implements UserDetailsService {
         user.setDescription(value.isEmpty() ? null : value);
     }
 
+    // Borrado de cuenta: se eliminan sus listas, likes, valoraciones, foto de perfil
+    // y sesiones; sus bancos y fotos se conservan sin propietario.
     @Transactional
     public void delete(String userID) {
         userRepository.findByUserID(userID).ifPresent(user -> {
@@ -162,8 +178,12 @@ public class UserService implements UserDetailsService {
                 lists.delete(list);
             }
             likes.removeUserVotes(userID);
-            avatars.deleteById(userID);
+            reviews.deleteByReviewer_UserID(userID);
+            benchRepository.clearOwner(userID);
+            photos.clearUploader(userID);
+            avatars.findById(userID).ifPresent(avatars::delete);
             userRepository.delete(user);
+            refreshTokens.deleteAllByUser(userID);
         });
     }
 
