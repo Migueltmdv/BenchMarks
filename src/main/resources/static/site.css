@@ -361,6 +361,9 @@ button.bench-like:hover,
 .site-panel h2 { font: 400 1.5rem/1.2 var(--display); }
 .profile-header { background: var(--accent); }
 .profile-header #myProfileHandle { color: #d7e8d9; }
+/* Ancho base para o nome: sen el, en móbil o bloque encolle ata cero e parte o nome letra a letra
+   en vez de levar o botón «Ver o meu perfil» á liña seguinte. */
+.profile-header > .min-w-0 { flex-basis: 12rem; }
 
 .toast {
   position: fixed;
