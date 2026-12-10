@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** 401/403, refresh solo con cookie, logout y registro validado. */
 class AuthenticationIntegrationTest extends IntegrationTest {
-    private static final String REFRESH_COOKIE = "__Secure-RefreshToken";
+    private static final String REFRESH_COOKIE = "RefreshToken";
 
     @Test
     void sinTokenResponde401ConWwwAuthenticateYProblemDetail() throws Exception {

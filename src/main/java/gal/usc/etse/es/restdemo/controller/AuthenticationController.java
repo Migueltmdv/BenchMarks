@@ -15,6 +15,7 @@ import jakarta.validation.groups.Default;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.server.Cookie;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,7 +40,9 @@ import java.time.Duration;
 @RequestMapping("auth")
 @Tag(name = "Autenticación", description = "Rexistro, inicio de sesión con JWT, renovación e peche de sesión")
 public class AuthenticationController {
-    private static final String REFRESH_TOKEN_COOKIE_NAME = "__Secure-RefreshToken";
+    // Sin el prefijo __Secure-: los navegadores descartan esas cookies si la app se sirve por http
+    // (por ejemplo en http://localhost). El atributo Secure lo decide auth.refresh.cookie-secure.
+    private static final String REFRESH_TOKEN_COOKIE_NAME = "RefreshToken";
     // La cookie vale para todo /auth para que también llegue a /auth/logout.
     private static final String REFRESH_PATH = "/auth";
     // Ruta que usaban las versiones anteriores: se borra también al cerrar sesión.
@@ -47,11 +50,14 @@ public class AuthenticationController {
 
     private final AuthenticationService authentication;
     private final UserService users;
+    private final boolean secureCookie;
 
     @Autowired
-    public AuthenticationController(AuthenticationService authentication, UserService users) {
+    public AuthenticationController(AuthenticationService authentication, UserService users,
+                                    @Value("${auth.refresh.cookie-secure:true}") boolean secureCookie) {
         this.authentication = authentication;
         this.users = users;
+        this.secureCookie = secureCookie;
     }
 
     // Login: responde 204 sin cuerpo. El JWT va en la cabecera Authorization
@@ -135,9 +141,9 @@ public class AuthenticationController {
                 .build();
     }
 
-    private static ResponseCookie refreshCookie(String value, String path, Duration maxAge) {
+    private ResponseCookie refreshCookie(String value, String path, Duration maxAge) {
         return ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, value)
-                .secure(true)
+                .secure(secureCookie)
                 .httpOnly(true)
                 .sameSite(Cookie.SameSite.STRICT.toString())
                 .path(path)

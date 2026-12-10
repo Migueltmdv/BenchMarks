@@ -53,7 +53,7 @@ req() {
 expect_code() { if [[ "$CODE" == "$1" ]]; then ok "$2 ($CODE)"; else fail "$2: se esperaba $1 y llegó $CODE"; fi; }
 expect_jq()   { if jq -e "$1" "$TMP/body" >/dev/null 2>&1; then ok "$2"; else fail "$2: no se cumple $1"; fi; }
 header()      { grep -i "^$1:" "$TMP/headers" | head -1 | cut -d' ' -f2- | tr -d '\r'; }
-refresh_cookie() { grep -i '^set-cookie: __Secure-RefreshToken=' "$TMP/headers" | head -1 | sed -E 's/^[^:]*: (__Secure-RefreshToken=[^;]*).*/\1/' | tr -d '\r'; }
+refresh_cookie() { grep -i '^set-cookie: RefreshToken=' "$TMP/headers" | head -1 | sed -E 's/^[^:]*: (RefreshToken=[^;]*).*/\1/' | tr -d '\r'; }
 
 JSON=(-H 'Content-Type: application/json')
 PATCH=(-H 'Content-Type: application/json-patch+json')
@@ -181,7 +181,7 @@ req POST /auth/refresh -H "Cookie: $COOKIE"
 expect_code 401 "el refresh token anterior ya no vale (rotación)"
 req POST /auth/logout -H "Cookie: $NEW_COOKIE" -H 'Authorization: Bearer token.caducado'
 expect_code 204 "logout con el JWT caducado"
-grep -qi '^set-cookie: __Secure-RefreshToken=;.*Max-Age=0' "$TMP/headers" && ok "logout borra la cookie" || fail "logout no borra la cookie"
+grep -qi '^set-cookie: RefreshToken=;.*Max-Age=0' "$TMP/headers" && ok "logout borra la cookie" || fail "logout no borra la cookie"
 req POST /auth/refresh -H "Cookie: $NEW_COOKIE"
 expect_code 401 "tras el logout el refresh falla"
 req DELETE "/users/$USER_ID" "${AUTH[@]}"
