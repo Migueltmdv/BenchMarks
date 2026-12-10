@@ -1,0 +1,153 @@
+package gal.usc.etse.es.restdemo;
+
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** 401/403, refresh solo con cookie, logout y registro validado. */
+class AuthenticationIntegrationTest extends IntegrationTest {
+    private static final String REFRESH_COOKIE = "__Secure-RefreshToken";
+
+    @Test
+    void sinTokenResponde401ConWwwAuthenticateYProblemDetail() throws Exception {
+        mvc.perform(get("/benches"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.title").exists())
+                .andExpect(jsonPath("$.type").value("/error/unauthorized"))
+                .andExpect(jsonPath("$.instance").value("/benches"))
+                .andExpect(jsonPath("$.detail").value("Precisas iniciar sesión"));
+    }
+
+    @Test
+    void tokenInvalidoResponde401() throws Exception {
+        mvc.perform(get("/benches").header(HttpHeaders.AUTHORIZATION, "Bearer non.e.valido"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(jsonPath("$.detail", containsString("caducou")));
+    }
+
+    @Test
+    void conTokenPeroSinPermisoResponde403() throws Exception {
+        String token = login("user", "1234");
+        mvc.perform(get("/benches").header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/users/admin")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void credenciaisIncorrectasDan401ENonSeReintentan() throws Exception {
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"user\",\"password\":\"mala\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Usuario ou contrasinal incorrectos"));
+        verify(authenticationManager, times(1)).authenticate(any());
+    }
+
+    @Test
+    void refreshSoConACookieDevolveUnJwtNovoERotaOToken() throws Exception {
+        Cookie first = loginResult("alba.souto", "1234").getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(first).isNotNull();
+        assertThat(first.isHttpOnly()).isTrue();
+        assertThat(first.getPath()).isEqualTo("/auth");
+
+        // Sin cabecera Authorization: basta con la cookie (el JWT puede haber caducado).
+        MvcResult refreshed = mvc.perform(post("/auth/refresh").cookie(first)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token.caducado.xxx"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.AUTHORIZATION, startsWith("Bearer ")))
+                .andReturn();
+        Cookie second = refreshed.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(second).isNotNull();
+        assertThat(second.getValue()).isNotEqualTo(first.getValue());
+
+        // El JWT nuevo sirve y el refresh token anterior ya no.
+        mvc.perform(get("/benches").header(HttpHeaders.AUTHORIZATION, refreshed.getResponse().getHeader(HttpHeaders.AUTHORIZATION)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/auth/refresh").cookie(first)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/refresh").cookie(second)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void refreshSenCookieOuConCookieInvalidaResponde401() throws Exception {
+        mvc.perform(post("/auth/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(jsonPath("$.status").value(401));
+        mvc.perform(post("/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, "inventado")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutBorraACookieEInvalidaASesionAinndaQueOJwtCaducase() throws Exception {
+        String user = newUser();
+        Cookie cookie = loginResult(user, "Contrasinal1").getResponse().getCookie(REFRESH_COOKIE);
+
+        MvcResult logout = mvc.perform(post("/auth/logout").cookie(cookie)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token.caducado.xxx"))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        Cookie cleared = logout.getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(cleared).isNotNull();
+        assertThat(cleared.getMaxAge()).isZero();
+        assertThat(cleared.getPath()).isEqualTo("/auth");
+
+        mvc.perform(post("/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rexistroSenDatosOuConContrasinalDebilResponde400ConErros() throws Exception {
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("/error/validation"))
+                .andExpect(jsonPath("$.errors.userID").exists())
+                .andExpect(jsonPath("$.errors.password").exists())
+                .andExpect(jsonPath("$.trace").doesNotExist());
+
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"con espazos\",\"password\":\"sinmaiuscula1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.userID").exists())
+                .andExpect(jsonPath("$.errors.password", containsString("maiúscula")));
+
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"curto.pw\",\"password\":\"Ab1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password", containsString("8")));
+    }
+
+    @Test
+    void rexistroCorrectoNonDevolveOHashEDuplicadoDa409SenDatosInternos() throws Exception {
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"nova.conta\",\"name\":\"Nova\",\"password\":\"Contrasinal1\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.userID").value("nova.conta"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.roles").doesNotExist());
+
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"nova.conta\",\"password\":\"Contrasinal1\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O usuario nova.conta xa existe"))
+                .andExpect(jsonPath("$.detail", not(containsString("entity"))));
+    }
+}
