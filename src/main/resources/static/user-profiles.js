@@ -52,9 +52,9 @@ function renderMyIdentity(user) {
 }
 
 async function loadProfile() {
-  const session = token();
+  const session = currentSession();
   const user = await api(userPath(currentUserID()) + '/summary');
-  if (session !== token()) return;
+  if (session !== currentSession()) return;
   for (const [field, id] of Object.entries(profileFields)) {
     document.getElementById(id).value = user[field] || '';
   }
@@ -75,37 +75,37 @@ profileForm.addEventListener('submit', async event => {
   }
   const body = Object.fromEntries(Object.entries(profileFields).map(([field, id]) => [field, document.getElementById(id).value]));
   if (password.value) body.password = password.value;
-  const session = token();
+  const session = currentSession();
   const path = userPath(currentUserID());
   setBusy(submit, true);
   setProfileStatus(profileStatus, '');
   try {
     await api(path, {method:'PUT', body:JSON.stringify(body)});
     const user = await api(path + '/summary');
-    if (session !== token()) return;
+    if (session !== currentSession()) return;
     renderMyIdentity(user);
     password.value = '';
     setProfileStatus(profileStatus, 'Perfil actualizado.');
   } catch (error) {
-    if (session === token()) showFormError(profileForm, profileStatus, error);
+    if (session === currentSession()) showFormError(profileForm, profileStatus, error);
   } finally {
     setBusy(submit, false);
   }
 });
 
 async function updateAvatar(options, success) {
-  const session = token();
+  const session = currentSession();
   const path = userPath(currentUserID());
   avatarFile.disabled = true;
   removeAvatar.disabled = true;
   try {
     await api(path + '/avatar', options);
     const user = await api(path + '/summary');
-    if (session !== token()) return;
+    if (session !== currentSession()) return;
     renderMyIdentity(user);
     setProfileStatus(avatarStatus, success);
   } catch (error) {
-    if (session === token()) setProfileStatus(avatarStatus, errorText(error), true);
+    if (session === currentSession()) setProfileStatus(avatarStatus, errorText(error), true);
   } finally {
     avatarFile.disabled = false;
     removeAvatar.disabled = false;
@@ -142,15 +142,15 @@ document.getElementById('closePublicProfile').addEventListener('click', () => pu
 let profileRequest = 0;
 async function openPublicProfile(userId) {
   const request = ++profileRequest;
-  const session = token();
+  const session = currentSession();
   publicProfileBody.textContent = 'Cargando o perfil…';
   openDialog(publicProfileDialog);
   publicProfileDialog.scrollTop = 0;
   try {
     const profile = await api(userPath(userId) + '/profile');
-    if (request === profileRequest && session === token() && publicProfileDialog.open) renderPublicProfile(profile);
+    if (request === profileRequest && session === currentSession() && publicProfileDialog.open) renderPublicProfile(profile);
   } catch (error) {
-    if (request === profileRequest && session === token()) publicProfileBody.textContent = errorText(error);
+    if (request === profileRequest && session === currentSession()) publicProfileBody.textContent = errorText(error);
   }
 }
 
@@ -264,7 +264,7 @@ let currentSearchText = '';
 let searchRequest = 0;
 async function loadUserSearch(page, text = currentSearchText) {
   const request = ++searchRequest;
-  const session = token();
+  const session = currentSession();
   currentSearchText = text;
   peopleStatus.textContent = 'Buscando…';
   peopleResults.replaceChildren();
@@ -272,7 +272,7 @@ async function loadUserSearch(page, text = currentSearchText) {
   try {
     const params = new URLSearchParams({q:text, page, size:12});
     const data = await api('/users/search?' + params);
-    if (request !== searchRequest || session !== token()) return;
+    if (request !== searchRequest || session !== currentSession()) return;
     currentSearchPage = page;
     peopleStatus.textContent = data.content.length ? '' : 'Non se atoparon usuarios.';
     for (const user of data.content) {
@@ -296,7 +296,7 @@ async function loadUserSearch(page, text = currentSearchText) {
     peoplePrev.disabled = page === 0;
     peopleNext.disabled = page + 1 >= total;
   } catch (error) {
-    if (request === searchRequest && session === token()) peopleStatus.textContent = errorText(error);
+    if (request === searchRequest && session === currentSession()) peopleStatus.textContent = errorText(error);
   }
 }
 

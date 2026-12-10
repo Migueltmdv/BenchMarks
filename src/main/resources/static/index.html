@@ -337,6 +337,10 @@ function currentRoles(){
 function isAdmin(){
   return currentRoles().some(r=>r==='ADMIN' || r==='ROLE_ADMIN');
 }
+// Número da sesión actual: permite descartar respostas que chegan despois de pechar sesión
+// (o token non serve para isto porque cambia cada vez que se renova).
+let sessionEpoch = 0;
+function currentSession(){ return sessionEpoch; }
 function tokenExpired(){
   const exp = jwtPayload().exp;
   return typeof exp === 'number' && exp * 1000 <= Date.now() + 10000;
@@ -674,6 +678,7 @@ document.getElementById('logoutBtn').addEventListener('click', async (event)=>{
 });
 
 function showLogin(message = ''){
+  sessionEpoch++;
   closeDialogs();
   benchLoadVersion++;
   currentBench = null;
@@ -867,11 +872,11 @@ function benchCard(b, isLiked){
 const favoriteStatus = document.getElementById('favoriteStatus');
 async function loadFavorites(){
   const grid = document.getElementById('favoriteGrid');
-  const session = token();
+  const session = currentSession();
   if (!grid.children.length) flash(favoriteStatus, 'Cargando favoritos…', 'info');
   try{
     const items = (await api('/benches/favorites')) || [];
-    if (session !== token()) return;
+    if (session !== currentSession()) return;
     userFavoriteIds = new Set(items.map(b => b.benchID));
     flash(favoriteStatus, items.length ? '' : 'Aínda non tes bancos favoritos gardados.', 'info');
     grid.replaceChildren(...items.map(b => {
@@ -892,7 +897,7 @@ async function loadFavorites(){
       return card;
     }));
   }catch(e){
-    if (session === token()) flash(favoriteStatus, errorText(e), 'error');
+    if (session === currentSession()) flash(favoriteStatus, errorText(e), 'error');
   }
 }
 

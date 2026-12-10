@@ -8,7 +8,7 @@ const listDialogError = document.getElementById('benchListDialogError');
 const listsStatus = document.getElementById('listsStatus');
 
 async function loadLists() {
-  const session = token();
+  const session = currentSession();
   if (!document.querySelector('#myLists > *, #publicLists > *')) flash(listsStatus, 'Cargando listas…', 'info');
   try {
     const [own, saved, publicLists] = await Promise.all([
@@ -16,7 +16,7 @@ async function loadLists() {
       api(benchListsPath + '/saved'),
       api(benchListsPath + '/public')
     ]);
-    if (session !== token()) return;
+    if (session !== currentSession()) return;
     flash(listsStatus, '');
     const savedIds = new Set(saved.map(list => list.id));
     renderListGrid('myLists', [
@@ -26,7 +26,7 @@ async function loadLists() {
     renderListGrid('publicLists', publicLists.map(list => ({list, kind: 'public'})),
       'Aínda non hai listas públicas.', savedIds);
   } catch (error) {
-    if (session === token()) flash(listsStatus, errorText(error), 'error');
+    if (session === currentSession()) flash(listsStatus, errorText(error), 'error');
   }
 }
 
@@ -139,10 +139,10 @@ function showListDetails(show) {
 
 async function openListDialog({benchId, list} = {}) {
   if (listDialog.open) return;
-  const session = token();
+  const session = currentSession();
   try {
     const own = benchId ? await api(benchListsPath + '/mine') : [];
-    if (session !== token() || listDialog.open) return;
+    if (session !== currentSession() || listDialog.open) return;
     listForm.reset();
     listDialogError.textContent = '';
     document.getElementById('benchListDialogTitle').textContent =
@@ -205,7 +205,7 @@ async function openListDialog({benchId, list} = {}) {
     };
     openDialog(listDialog);
   } catch (error) {
-    if (session === token()) msg(errorText(error));
+    if (session === currentSession()) msg(errorText(error));
   }
 }
 
