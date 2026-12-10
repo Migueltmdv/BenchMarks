@@ -6,6 +6,7 @@ import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -17,6 +18,15 @@ import java.util.Optional;
 @NullMarked
 @Repository
 public interface RefreshTokenRepository extends CrudRepository<RefreshToken, String> {
-    Collection<RefreshToken> deleteAllByUser(String user);
+    List<RefreshToken> findAllByUser(String user);
+
+    // Los repositorios de Redis no ejecutan consultas derivadas de borrado
+    // (deleteAllBy... no borraba nada), así que se buscan y se borran a mano.
+    default Collection<RefreshToken> deleteAllByUser(String user) {
+        List<RefreshToken> tokens = findAllByUser(user);
+        deleteAll(tokens);
+        return tokens;
+    }
+
     Optional<RefreshToken> findByToken(String token);
 }
