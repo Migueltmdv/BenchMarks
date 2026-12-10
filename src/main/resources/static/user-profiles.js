@@ -41,9 +41,7 @@ function putAvatar(container, user) {
 }
 
 function setProfileStatus(element, message, error = false) {
-  element.textContent = message;
-  element.classList.toggle('text-red-700', error);
-  element.classList.toggle('text-green-700', !error);
+  flash(element, message, error ? 'error' : 'success');
 }
 
 function renderMyIdentity(user) {
@@ -68,18 +66,19 @@ async function loadProfile() {
 
 profileForm.addEventListener('submit', async event => {
   event.preventDefault();
-  const submit = profileForm.querySelector('button');
+  const submit = profileForm.querySelector('[type="submit"]');
   const password = document.getElementById('pPassword');
   const passwordError = password.value ? validatePassword(password.value) : '';
   if (passwordError) {
-    setProfileStatus(profileStatus, passwordError, true);
+    fieldError(password, passwordError);
     return;
   }
   const body = Object.fromEntries(Object.entries(profileFields).map(([field, id]) => [field, document.getElementById(id).value]));
   if (password.value) body.password = password.value;
   const session = token();
   const path = userPath(currentUserID());
-  submit.disabled = true;
+  setBusy(submit, true);
+  setProfileStatus(profileStatus, '');
   try {
     await api(path, {method:'PUT', body:JSON.stringify(body)});
     const user = await api(path + '/summary');
@@ -88,9 +87,9 @@ profileForm.addEventListener('submit', async event => {
     password.value = '';
     setProfileStatus(profileStatus, 'Perfil actualizado.');
   } catch (error) {
-    if (session === token()) setProfileStatus(profileStatus, listError(error), true);
+    if (session === token()) showFormError(profileForm, profileStatus, error);
   } finally {
-    submit.disabled = false;
+    setBusy(submit, false);
   }
 });
 
@@ -106,7 +105,7 @@ async function updateAvatar(options, success) {
     renderMyIdentity(user);
     setProfileStatus(avatarStatus, success);
   } catch (error) {
-    if (session === token()) setProfileStatus(avatarStatus, listError(error), true);
+    if (session === token()) setProfileStatus(avatarStatus, errorText(error), true);
   } finally {
     avatarFile.disabled = false;
     removeAvatar.disabled = false;
@@ -114,14 +113,24 @@ async function updateAvatar(options, success) {
   }
 }
 
-avatarFile.addEventListener('change', () => {
+avatarFile.addEventListener('change', async () => {
   const file = avatarFile.files[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) {
-    setProfileStatus(avatarStatus, 'A foto supera os 2 MB.', true);
+  let error = imageFileError(file);
+  if (!error) {
+    try {
+      const image = await readImageFile(file);
+      if (image.width > 2048 || image.height > 2048) error = 'A foto non pode superar os 2048 × 2048 píxeles.';
+    } catch (readError) {
+      error = errorText(readError);
+    }
+  }
+  if (error) {
+    setProfileStatus(avatarStatus, error, true);
     avatarFile.value = '';
     return;
   }
+  flash(avatarStatus, 'Subindo a foto…', 'info');
   const body = new FormData();
   body.append('photo', file);
   updateAvatar({method:'PUT', body}, 'Foto de perfil actualizada.');
@@ -135,13 +144,13 @@ async function openPublicProfile(userId) {
   const request = ++profileRequest;
   const session = token();
   publicProfileBody.textContent = 'Cargando o perfil…';
-  if (!publicProfileDialog.open) publicProfileDialog.showModal();
+  openDialog(publicProfileDialog);
   publicProfileDialog.scrollTop = 0;
   try {
     const profile = await api(userPath(userId) + '/profile');
     if (request === profileRequest && session === token() && publicProfileDialog.open) renderPublicProfile(profile);
   } catch (error) {
-    if (request === profileRequest && session === token()) publicProfileBody.textContent = listError(error);
+    if (request === profileRequest && session === token()) publicProfileBody.textContent = errorText(error);
   }
 }
 
@@ -168,7 +177,7 @@ function renderPublicProfile({user, reviews, lists, likes}) {
     if (review.bench) header.append(profileBenchButton(review.bench));
     const mark = document.createElement('span');
     mark.className = 'rounded-lg bg-emerald-50 px-2 py-1 text-sm font-medium text-emerald-950';
-    mark.textContent = [review.date, review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
+    mark.textContent = [formatDate(review.date), review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
     header.append(mark);
     item.append(header);
     if (review.note) {
@@ -187,7 +196,7 @@ function renderPublicProfile({user, reviews, lists, likes}) {
     detail.className = 'rounded-xl border border-slate-200 p-3';
     const title = document.createElement('summary');
     title.className = 'cursor-pointer break-words font-medium text-emerald-950';
-    title.textContent = list.name + ' · ' + (list.publicList ? 'Pública' : 'Privada') + ' · ' + list.benches.length + ' bancos';
+    title.textContent = list.name + ' · ' + (list.publicList ? 'Pública' : 'Privada') + ' · ' + countLabel(list.benches.length, 'banco', 'bancos');
     detail.append(title);
     const benches = document.createElement('ul');
     benches.className = 'mt-2 grid gap-2 sm:grid-cols-2';
@@ -287,7 +296,7 @@ async function loadUserSearch(page, text = currentSearchText) {
     peoplePrev.disabled = page === 0;
     peopleNext.disabled = page + 1 >= total;
   } catch (error) {
-    if (request === searchRequest && session === token()) peopleStatus.textContent = listError(error);
+    if (request === searchRequest && session === token()) peopleStatus.textContent = errorText(error);
   }
 }
 
