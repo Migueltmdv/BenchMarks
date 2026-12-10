@@ -558,8 +558,10 @@ function likesLabel(count){ return (count === 1 ? 'A 1 persoa gústalle' : 'A ' 
 function formatDate(value){
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(value + 'T00:00:00') : null;
   if (!date || isNaN(date)) return value || '';
-  return date.toLocaleDateString('gl-ES', {day:'numeric', month:'long', year:'numeric'});
+  // Sen toLocaleDateString: algúns navegadores non traen datos de galego e caen ao inglés.
+  return date.getDate() + ' de ' + MONTHS_GL[date.getMonth()] + ' de ' + date.getFullYear();
 }
+const MONTHS_GL = ['xaneiro','febreiro','marzo','abril','maio','xuño','xullo','agosto','setembro','outubro','novembro','decembro'];
 // Coordenadas "lat,lon" -> {lat, lon} ou null se non son válidas.
 function parseCords(value){
   const match = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(value || '');
