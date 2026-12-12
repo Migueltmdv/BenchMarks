@@ -144,18 +144,36 @@
       <div id="listsTab" class="tabContent hidden space-y-4">
         <div class="catalog-heading">
           <h1 class="display-title">Listas</h1>
-          <button type="button" id="newListBtn" class="primary-button">Nova lista</button>
-        </div>
-        <p id="listsStatus" role="status" class="status-line text-sm"></p>
-        <section class="site-panel">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 class="font-semibold">As miñas listas</h2>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="sort-control">
+              Ordenar por
+              <select id="listSort">
+                <option value="recent">Máis recentes</option>
+                <option value="saved">Máis gardadas</option>
+              </select>
+            </label>
+            <button type="button" id="newListBtn" class="primary-button">Nova lista</button>
           </div>
+        </div>
+        <section class="site-panel">
+          <h2 id="myListsHeading" tabindex="-1" class="font-semibold mb-4">As miñas listas</h2>
+          <p id="myListsStatus" role="status" class="status-line text-sm"></p>
           <div id="myLists" class="grid md:grid-cols-2 gap-3"></div>
+          <nav id="myListsPages" aria-label="Páxinas das miñas listas" class="mt-4 hidden items-center justify-between gap-3">
+            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-prev>Anterior</button>
+            <span class="text-sm text-slate-600" data-page></span>
+            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-next>Seguinte</button>
+          </nav>
         </section>
         <section class="site-panel">
-          <h2 class="font-semibold mb-4">Listas públicas</h2>
+          <h2 id="publicListsHeading" tabindex="-1" class="font-semibold mb-4">Listas públicas</h2>
+          <p id="publicListsStatus" role="status" class="status-line text-sm"></p>
           <div id="publicLists" class="grid md:grid-cols-2 gap-3"></div>
+          <nav id="publicListsPages" aria-label="Páxinas das listas públicas" class="mt-4 hidden items-center justify-between gap-3">
+            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-prev>Anterior</button>
+            <span class="text-sm text-slate-600" data-page></span>
+            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-next>Seguinte</button>
+          </nav>
         </section>
       </div>
 
@@ -190,19 +208,19 @@
       <section id="peopleTab" class="tabContent hidden space-y-4">
         <div class="catalog-heading"><h1 class="display-title">Usuarios</h1></div>
         <div class="site-panel">
-          <form id="peopleSearch" class="flex flex-wrap gap-2">
-            <label for="peopleQuery" class="sr-only">Nome, alcume ou usuario</label>
+          <form id="peopleSearch" role="search" aria-label="Buscar usuarios" class="flex flex-wrap gap-2">
+            <label for="peopleQuery" class="sr-only">Buscar por usuario, nome, apelidos ou alcume</label>
             <input id="peopleQuery" type="search" maxlength="100" placeholder="Nome, alcume ou usuario"
                    class="min-w-[12rem] flex-1 rounded-xl border border-slate-300 px-4 py-2.5">
             <button class="primary-button">Buscar</button>
           </form>
           <p id="peopleStatus" role="status" class="mt-4 text-sm text-slate-600"></p>
           <div id="peopleResults" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
-          <div id="peoplePages" class="mt-4 hidden items-center justify-between gap-3">
+          <nav id="peoplePages" aria-label="Páxinas de usuarios" class="mt-4 hidden items-center justify-between gap-3">
             <button type="button" id="peoplePrev" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
             <span id="peoplePageNumber" class="text-sm text-slate-600"></span>
             <button type="button" id="peopleNext" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>
-          </div>
+          </nav>
         </div>
       </section>
 
@@ -695,7 +713,7 @@ function showLogin(message = ''){
   for (const id of ['benchGrid', 'favoriteGrid', 'myLists', 'publicLists', 'peopleResults', 'reviewsModalBody', 'publicProfileBody']) {
     document.getElementById(id).replaceChildren();
   }
-  for (const id of ['benchCount', 'benchStatus', 'favoriteStatus', 'listsStatus', 'peopleStatus', 'whoami']) {
+  for (const id of ['benchCount', 'benchStatus', 'favoriteStatus', 'myListsStatus', 'publicListsStatus', 'peopleStatus', 'whoami']) {
     document.getElementById(id).textContent = '';
   }
   document.querySelectorAll('#appView form, #reviewsModal form').forEach(form => form.reset());

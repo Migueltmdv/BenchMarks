@@ -8,8 +8,12 @@ import gal.usc.etse.es.restdemo.repository.BenchListRepository;
 import gal.usc.etse.es.restdemo.repository.BenchRepository;
 import gal.usc.etse.es.utils.patch.JsonPatch;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JsonPointer;
@@ -18,6 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -48,6 +54,17 @@ public class BenchListService {
     public List<BenchListView> publicLists() {
         return lists.findByPublicListTrueOrderByIdDesc().stream().map(this::view).toList();
     }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Page<ListEntry> page(String userId, boolean mine, boolean mostSaved, Pageable pageable) {
+        var rows = lists.findVisiblePage(userId, mine, mostSaved, pageable);
+        if (rows.isEmpty()) return new PageImpl<>(List.of(), pageable, rows.getTotalElements());
+        var byId = lists.findByIdIn(rows.stream().map(BenchListRepository.ListPageRow::getId).toList())
+                .stream().collect(Collectors.toMap(BenchList::getId, Function.identity()));
+        return rows.map(row -> new ListEntry(view(byId.get(row.getId())), row.getSaved(), row.getSaveCount()));
+    }
+
+    public record ListEntry(BenchListView list, boolean saved, long saveCount) { }
 
     @Transactional(readOnly = true)
     public List<BenchListView> forProfile(String ownerId, String viewerId) {

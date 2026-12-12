@@ -6,6 +6,7 @@ const removeAvatar = document.getElementById('removeAvatar');
 const publicProfileDialog = document.getElementById('publicProfileDialog');
 const publicProfileBody = document.getElementById('publicProfileBody');
 const peopleSearch = document.getElementById('peopleSearch');
+const peopleQuery = document.getElementById('peopleQuery');
 const peopleStatus = document.getElementById('peopleStatus');
 const peopleResults = document.getElementById('peopleResults');
 const peoplePages = document.getElementById('peoplePages');
@@ -262,13 +263,16 @@ function profileBenchButton(bench, withPhoto = false) {
 let currentSearchPage = 0;
 let currentSearchText = '';
 let searchRequest = 0;
+let searchTimer;
 async function loadUserSearch(page, text = currentSearchText) {
+  clearTimeout(searchTimer);
   const request = ++searchRequest;
   const session = currentSession();
   currentSearchText = text;
   peopleStatus.textContent = 'Buscando…';
   peopleResults.replaceChildren();
   peoplePages.classList.add('hidden');
+  peoplePages.classList.remove('flex');
   try {
     const params = new URLSearchParams({q:text, page, size:12});
     const data = await api('/users/search?' + params);
@@ -292,7 +296,7 @@ async function loadUserSearch(page, text = currentSearchText) {
     const total = data.page?.totalPages || 0;
     peoplePages.classList.toggle('hidden', total <= 1);
     peoplePages.classList.toggle('flex', total > 1);
-    document.getElementById('peoplePageNumber').textContent = (page + 1) + ' / ' + total;
+    document.getElementById('peoplePageNumber').textContent = `Páxina ${page + 1} de ${total}`;
     peoplePrev.disabled = page === 0;
     peopleNext.disabled = page + 1 >= total;
   } catch (error) {
@@ -302,7 +306,17 @@ async function loadUserSearch(page, text = currentSearchText) {
 
 peopleSearch.addEventListener('submit', event => {
   event.preventDefault();
-  loadUserSearch(0, document.getElementById('peopleQuery').value.trim());
+  loadUserSearch(0, peopleQuery.value.trim());
+});
+peopleQuery.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const session = currentSession();
+  searchRequest++;
+  peoplePages.classList.add('hidden');
+  peoplePages.classList.remove('flex');
+  searchTimer = setTimeout(() => {
+    if (session === currentSession()) loadUserSearch(0, peopleQuery.value.trim());
+  }, 250);
 });
 peoplePrev.addEventListener('click', () => loadUserSearch(currentSearchPage - 1));
 peopleNext.addEventListener('click', () => loadUserSearch(currentSearchPage + 1));

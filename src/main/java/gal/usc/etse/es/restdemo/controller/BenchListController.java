@@ -7,8 +7,13 @@ import gal.usc.etse.es.utils.patch.JsonPatchOperation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,6 +50,17 @@ public class BenchListController {
     @GetMapping("/public")
     public List<BenchListView> publicLists() {
         return lists.publicLists();
+    }
+
+    @Operation(summary = "Paxinar as listas propias e gardadas ou as listas públicas")
+    @GetMapping("/page")
+    public Page<BenchListService.ListEntry> page(
+            @RequestParam(defaultValue = "public") @Pattern(regexp = "mine|public") String scope,
+            @RequestParam(defaultValue = "recent") @Pattern(regexp = "recent|saved") String sort,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "6") @Min(1) @Max(50) int size,
+            Principal principal) {
+        return lists.page(principal.getName(), scope.equals("mine"), sort.equals("saved"), PageRequest.of(page, size));
     }
 
     @Operation(summary = "Obter unha lista", description = "Só se é pública ou propia.")

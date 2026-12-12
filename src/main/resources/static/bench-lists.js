@@ -5,33 +5,75 @@ const listPicker = document.getElementById('existingList');
 const listName = document.getElementById('benchListName');
 const listVisibility = document.getElementById('benchListVisibility');
 const listDialogError = document.getElementById('benchListDialogError');
-const listsStatus = document.getElementById('listsStatus');
+const listSort = document.getElementById('listSort');
+const listSections = [
+  {id: 'myLists', scope: 'mine', empty: 'Aínda non tes listas propias nin gardadas.'},
+  {id: 'publicLists', scope: 'public', empty: 'Aínda non hai listas públicas.'}
+];
+let listsSession;
 
-async function loadLists() {
+for (const section of listSections) {
+  section.grid = document.getElementById(section.id);
+  section.status = document.getElementById(section.id + 'Status');
+  section.nav = document.getElementById(section.id + 'Pages');
+  section.prev = section.nav.querySelector('[data-prev]');
+  section.next = section.nav.querySelector('[data-next]');
+  section.label = section.nav.querySelector('[data-page]');
+  section.request = 0;
+  section.prev.addEventListener('click', () => loadListPage(section, section.page - 1, true));
+  section.next.addEventListener('click', () => loadListPage(section, section.page + 1, true));
+}
+listSort.addEventListener('change', () => loadLists(true));
+
+function loadLists(reset = false) {
   const session = currentSession();
-  if (!document.querySelector('#myLists > *, #publicLists > *')) flash(listsStatus, 'Cargando listas…', 'info');
+  reset ||= listsSession !== session;
+  listsSession = session;
+  return Promise.all(listSections.map(section => {
+    if (reset) {
+      section.page = 0;
+      section.total = 0;
+      section.grid.replaceChildren();
+    }
+    return loadListPage(section);
+  }));
+}
+
+function updateListPages(section, loading = false) {
+  section.nav.classList.toggle('hidden', section.total <= 1);
+  section.nav.classList.toggle('flex', section.total > 1);
+  section.label.textContent = `Páxina ${section.page + 1} de ${section.total}`;
+  section.prev.disabled = loading || section.page === 0;
+  section.next.disabled = loading || section.page + 1 >= section.total;
+}
+
+async function loadListPage(section, page = section.page, moveFocus = false) {
+  const session = currentSession();
+  const request = ++section.request;
+  updateListPages(section, true);
+  flash(section.status, 'Cargando listas…', 'info');
   try {
-    const [own, saved, publicLists] = await Promise.all([
-      api(benchListsPath + '/mine'),
-      api(benchListsPath + '/saved'),
-      api(benchListsPath + '/public')
-    ]);
-    if (session !== currentSession()) return;
-    flash(listsStatus, '');
-    const savedIds = new Set(saved.map(list => list.id));
-    renderListGrid('myLists', [
-      ...own.map(list => ({list, kind: 'own'})),
-      ...saved.map(list => ({list, kind: 'saved'}))
-    ], 'Aínda non tes listas propias nin gardadas.', savedIds);
-    renderListGrid('publicLists', publicLists.map(list => ({list, kind: 'public'})),
-      'Aínda non hai listas públicas.', savedIds);
+    const params = new URLSearchParams({scope: section.scope, sort: listSort.value, page, size: 6});
+    const data = await api(benchListsPath + '/page?' + params);
+    if (session !== currentSession() || request !== section.request) return;
+    const total = data.page.totalPages;
+    const lastPage = Math.max(0, total - 1);
+    if (page > lastPage) return await loadListPage(section, lastPage, moveFocus);
+    const entries = data.content.map(entry => ({...entry, kind: section.scope === 'public' ? 'public' :
+      entry.list.ownerId === currentUserID() ? 'own' : 'saved'}));
+    renderListGrid(section.grid, entries, section.empty);
+    section.page = page;
+    section.total = total;
+    flash(section.status, '');
+    if (moveFocus && !section.grid.closest('.hidden')) document.getElementById(section.id + 'Heading').focus();
   } catch (error) {
-    if (session === currentSession()) flash(listsStatus, errorText(error), 'error');
+    if (session === currentSession() && request === section.request) flash(section.status, errorText(error), 'error');
+  } finally {
+    if (session === currentSession() && request === section.request) updateListPages(section);
   }
 }
 
-function renderListGrid(id, entries, emptyMessage, savedIds) {
-  const grid = document.getElementById(id);
+function renderListGrid(grid, entries, emptyMessage) {
   const collapsed = new Set([...grid.querySelectorAll('details:not([open])')].map(details => details.dataset.id));
   grid.replaceChildren();
   if (!entries.length) {
@@ -41,7 +83,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
     grid.append(empty);
     return;
   }
-  for (const {list, kind} of entries) {
+  for (const {list, kind, saved, saveCount} of entries) {
     const color = {own: 'bg-white border-emerald-200', saved: 'bg-emerald-50 border-emerald-200', public: 'bg-white border-slate-200'};
     const label = {own: 'Propia', saved: 'Gardada', public: 'Pública'};
     const details = document.createElement('details');
@@ -51,7 +93,7 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
     details.innerHTML = `
       <summary class="cursor-pointer">
         <strong>${esc(list.name)}</strong>
-        <span class="ml-1 text-xs text-slate-600">${label[kind]} · ${countLabel(list.benches.length, 'banco', 'bancos')}</span>
+        <span class="ml-1 text-xs text-slate-600">${label[kind]} · ${countLabel(list.benches.length, 'banco', 'bancos')}${list.publicList ? ' · ' + countLabel(saveCount, 'gardado', 'gardados') : ''}</span>
       </summary>
       <p class="mt-2 text-sm text-slate-600">${kind === 'own' ? (list.publicList ? 'Pública' : 'Privada') :
         'De <button type="button" class="listOwner font-medium text-emerald-950 hover:underline">@' + esc(list.ownerId) + '</button>'}</p>
@@ -101,7 +143,6 @@ function renderListGrid(id, entries, emptyMessage, savedIds) {
         if (await confirmAction('Queres eliminar a lista «' + list.name + '»?', 'Eliminar')) listAction(button, list.id, 'DELETE', 'Lista eliminada.');
       });
     } else if (list.ownerId !== currentUserID()) {
-      const saved = kind === 'saved' || savedIds.has(list.id);
       listButton(actions, saved ? 'Deixar de gardar' : 'Gardar lista', button =>
         listAction(button, list.id + '/saved', saved ? 'DELETE' : 'PUT', saved ? 'Lista retirada.' : 'Lista gardada.'));
     }

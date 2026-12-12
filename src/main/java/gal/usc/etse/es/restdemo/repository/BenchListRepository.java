@@ -2,6 +2,8 @@ package gal.usc.etse.es.restdemo.repository;
 
 import gal.usc.etse.es.restdemo.model.entity.BenchList;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,6 +15,33 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BenchListRepository extends JpaRepository<BenchList, Long> {
+    String VISIBLE_LISTS = """
+            from bench_lists b
+            left join bench_list_saves own_save on own_save.list_id = b.id and own_save.user_id = :userId
+            where (:mine = false and b.is_public)
+               or (:mine = true and (b.owner_id = :userId or (b.is_public and own_save.list_id is not null)))
+            """;
+
+    @Query(value = """
+            select b.id, own_save.list_id is not null as saved,
+                   (select count(*) from bench_list_saves s where s.list_id = b.id) as "saveCount"
+            """ + VISIBLE_LISTS + """
+            order by case when :mostSaved then
+                (select count(*) from bench_list_saves s where s.list_id = b.id)
+            end desc, b.id desc
+            """, countQuery = "select count(*) " + VISIBLE_LISTS, nativeQuery = true)
+    Page<ListPageRow> findVisiblePage(@Param("userId") String userId, @Param("mine") boolean mine,
+                                      @Param("mostSaved") boolean mostSaved, Pageable pageable);
+
+    @EntityGraph(attributePaths = "benches")
+    List<BenchList> findByIdIn(List<Long> ids);
+
+    interface ListPageRow {
+        Long getId();
+        boolean getSaved();
+        long getSaveCount();
+    }
+
     @EntityGraph(attributePaths = "benches")
     List<BenchList> findByOwner_UserIDOrderByIdDesc(String ownerId);
 
