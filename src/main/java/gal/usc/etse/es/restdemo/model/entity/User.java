@@ -38,6 +38,9 @@ public class User implements UserDetails {
 
     private String password;
 
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
     // Roles del usuario (N:M con la tabla 'roles').
     // Se cargan EAGER porque Spring Security los necesita al autenticar.
     @ManyToMany(fetch = FetchType.EAGER)
@@ -168,4 +171,7 @@ public class User implements UserDetails {
     public User setLocation(String location) { this.location = location; return this; }
 
     public User setPassword(String password) { this.password = password; return this; }
+
+    public String getGoogleSubject() { return googleSubject; }
+    public void setGoogleSubject(String googleSubject) { this.googleSubject = googleSubject; }
 }

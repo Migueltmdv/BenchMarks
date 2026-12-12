@@ -26,7 +26,7 @@ public record User (
         @JsonView(Views.Public.class)
         @JsonAlias("username")
         @NotBlank(message = "O nome de usuario é obrigatorio", groups = Views.Create.class)
-        @Pattern(regexp = "[a-zA-Z0-9._-]{3,30}", message = "O nome de usuario debe ter entre 3 e 30 letras, números, '.', '_' ou '-'",
+        @Pattern(regexp = USER_ID_PATTERN, message = "O nome de usuario debe ter entre 3 e 30 letras, números, '.', '_' ou '-'",
                 groups = Views.Create.class)
         @Schema(example = "alba.souto")
         String userID,
@@ -66,6 +66,8 @@ public record User (
         @Schema(accessMode = Schema.AccessMode.READ_ONLY)
         Set<String> roles
 ) {
+    public static final String USER_ID_PATTERN = "[a-zA-Z0-9._-]{3,30}";
+
     public static User from(gal.usc.etse.es.restdemo.model.entity.User user) {
         return new User(
                 user.getUserID(),

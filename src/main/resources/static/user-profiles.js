@@ -147,15 +147,19 @@ async function openPublicProfile(userId) {
   publicProfileBody.textContent = 'Cargando o perfil…';
   openDialog(publicProfileDialog);
   publicProfileDialog.scrollTop = 0;
+  const isCurrent = () => request === profileRequest && session === currentSession() && publicProfileDialog.open;
   try {
-    const profile = await api(userPath(userId) + '/profile');
-    if (request === profileRequest && session === currentSession() && publicProfileDialog.open) renderPublicProfile(profile);
+    const [profile, reviews] = await Promise.all([
+      api(userPath(userId) + '/profile?includeReviews=false'),
+      loadProfileReviews(userId, 0)
+    ]);
+    if (isCurrent()) renderPublicProfile(profile, reviews, isCurrent);
   } catch (error) {
-    if (request === profileRequest && session === currentSession()) publicProfileBody.textContent = errorText(error);
+    if (isCurrent()) publicProfileBody.textContent = errorText(error);
   }
 }
 
-function renderPublicProfile({user, reviews, lists, likes}) {
+function renderPublicProfile({user, lists, likes}, reviews, isCurrent) {
   publicProfileBody.innerHTML = `
     <div class="rounded-xl bg-slate-50 p-4">
       <div class="flex items-center gap-4">
@@ -169,38 +173,22 @@ function renderPublicProfile({user, reviews, lists, likes}) {
     </div>`;
   putAvatar(publicProfileBody.querySelector('[data-avatar]'), user);
 
-  const reviewItems = profileSection('Valoracións', reviews.length, 'Aínda non publicou valoracións.');
-  for (const review of reviews) {
-    const item = document.createElement('li');
-    item.className = 'rounded-xl border border-slate-200 p-3';
-    const header = document.createElement('div');
-    header.className = 'flex flex-wrap items-center justify-between gap-2';
-    if (review.bench) header.append(profileBenchButton(review.bench));
-    const mark = document.createElement('span');
-    mark.className = 'rounded-lg bg-emerald-50 px-2 py-1 text-sm font-medium text-emerald-950';
-    mark.textContent = [formatDate(review.date), review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
-    header.append(mark);
-    item.append(header);
-    if (review.note) {
-      const comment = document.createElement('p');
-      comment.className = 'mt-2 whitespace-pre-wrap break-words text-sm text-slate-700';
-      comment.textContent = review.note;
-      item.append(comment);
-    }
-    reviewItems.append(item);
-  }
+  renderProfileReviews(user.userID, reviews, isCurrent);
 
   const listItems = profileSection('Listas', lists.length, 'Non hai listas visibles.');
   for (const list of lists) {
     const item = document.createElement('li');
     const detail = document.createElement('details');
     detail.className = 'rounded-xl border border-slate-200 p-3';
-    const title = document.createElement('summary');
-    title.className = 'cursor-pointer break-words font-medium text-emerald-950';
-    title.textContent = list.name + ' · ' + (list.publicList ? 'Pública' : 'Privada') + ' · ' + countLabel(list.benches.length, 'banco', 'bancos');
-    detail.append(title);
+    detail.append(createListSummary(list, list.publicList ? 'Pública' : 'Privada'));
     const benches = document.createElement('ul');
     benches.className = 'mt-2 grid gap-2 sm:grid-cols-2';
+    if (!list.benches.length) {
+      const empty = document.createElement('li');
+      empty.className = 'text-sm text-slate-500';
+      empty.textContent = 'Lista sen bancos.';
+      benches.append(empty);
+    }
     for (const bench of list.benches) {
       const row = document.createElement('li');
       row.append(profileBenchButton(bench, true));
@@ -218,6 +206,87 @@ function renderPublicProfile({user, reviews, lists, likes}) {
     item.append(profileBenchButton(bench, true));
     likedItems.append(item);
   }
+}
+
+function loadProfileReviews(userId, page) {
+  return api(userPath(userId) + '/reviews?' + new URLSearchParams({page}));
+}
+
+function renderProfileReviews(userId, firstPage, isCurrent) {
+  let current = firstPage;
+  const items = profileSection('Valoracións', current.page.totalElements, 'Aínda non publicou valoracións.');
+  items.replaceChildren(...current.content.map(profileReviewItem));
+  if (current.page.totalPages <= 1) return;
+
+  const section = items.parentElement;
+  const heading = section.querySelector('h3');
+  heading.tabIndex = -1;
+  const status = document.createElement('p');
+  status.className = 'status-line text-sm';
+  status.setAttribute('role', 'status');
+  const nav = document.createElement('nav');
+  nav.className = 'flex items-center justify-between gap-3';
+  nav.setAttribute('aria-label', 'Páxinas de valoracións');
+  nav.innerHTML = `
+    <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
+    <span class="text-sm text-slate-600" aria-live="polite"></span>
+    <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>`;
+  const [prev, label, next] = nav.children;
+  section.append(status, nav);
+
+  function updatePager(loading = false) {
+    const {number, totalPages} = current.page;
+    nav.classList.toggle('flex', totalPages > 1);
+    nav.classList.toggle('hidden', totalPages <= 1);
+    prev.disabled = loading || number === 0;
+    next.disabled = loading || number + 1 >= totalPages;
+    label.textContent = `Páxina ${number + 1} de ${totalPages}`;
+  }
+
+  async function goTo(page) {
+    updatePager(true);
+    flash(status, '');
+    try {
+      let data = await loadProfileReviews(userId, page);
+      if (!isCurrent()) return;
+      const lastPage = Math.max(0, data.page.totalPages - 1);
+      if (page > lastPage) data = await loadProfileReviews(userId, lastPage);
+      if (!isCurrent()) return;
+      current = data;
+      heading.querySelector('span').textContent = `(${data.page.totalElements})`;
+      items.replaceChildren(...data.content.map(profileReviewItem));
+      if (!data.content.length) flash(status, 'Aínda non publicou valoracións.', 'info');
+      heading.focus();
+    } catch (error) {
+      if (isCurrent()) flash(status, errorText(error), 'error');
+    } finally {
+      if (isCurrent()) updatePager();
+    }
+  }
+
+  prev.addEventListener('click', () => goTo(current.page.number - 1));
+  next.addEventListener('click', () => goTo(current.page.number + 1));
+  updatePager();
+}
+
+function profileReviewItem(review) {
+  const item = document.createElement('li');
+  item.className = 'rounded-xl border border-slate-200 p-3';
+  const header = document.createElement('div');
+  header.className = 'flex flex-wrap items-center justify-between gap-2';
+  if (review.bench) header.append(profileBenchButton(review.bench));
+  const mark = document.createElement('span');
+  mark.className = 'rounded-lg bg-emerald-50 px-2 py-1 text-sm font-medium text-emerald-950';
+  mark.textContent = [formatDate(review.date), review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
+  header.append(mark);
+  item.append(header);
+  if (review.note) {
+    const comment = document.createElement('p');
+    comment.className = 'mt-2 whitespace-pre-wrap break-words text-sm text-slate-700';
+    comment.textContent = review.note;
+    item.append(comment);
+  }
+  return item;
 }
 
 function profileSection(title, count, emptyMessage) {
@@ -244,13 +313,7 @@ function profileBenchButton(bench, withPhoto = false) {
   button.type = 'button';
   button.className = 'flex w-full items-center gap-2 rounded-lg text-left text-sm font-medium text-emerald-950 hover:underline';
   if (withPhoto) {
-    const img = document.createElement('img');
-    img.alt = '';
-    img.loading = 'lazy';
-    img.className = 'h-12 w-16 shrink-0 rounded-md object-cover';
-    img.addEventListener('error', () => { img.src = fallbackImg(bench.benchID); }, {once:true});
-    img.src = benchImgSrc(bench);
-    button.append(img);
+    button.append(createBenchThumbnail(bench, 'h-12 w-16 shrink-0 rounded-md object-cover'));
   }
   button.append((bench.type || 'Banco') + ' #' + bench.benchID);
   button.addEventListener('click', () => {

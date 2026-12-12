@@ -6,6 +6,7 @@ import gal.usc.etse.es.restdemo.service.AuthenticationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,10 +53,14 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectProvider<GoogleLoginConfiguration> googleLogin)
+            throws Exception {
+        var google = googleLogin.getIfAvailable();
+        if (google != null) google.configure(http);
         return http.authorizeHttpRequests(authorize ->
                         // --- Rutas públicas (no requieren token) ---
                         authorize.requestMatchers("/auth/**").permitAll()          // login, registro, refresh, logout
+                                .requestMatchers("/oauth2/authorization/google", "/login/oauth2/code/google").permitAll()
                                 .requestMatchers("/error").permitAll()               // errores internos de Spring
                                 .requestMatchers("/docs/**").permitAll()             // Swagger/OpenAPI/Scalar
                                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

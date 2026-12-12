@@ -125,7 +125,16 @@ public class AuthenticationService {
             refreshTokenRepository.delete(token.get());
             throw new InvalidRefreshTokenException(refreshToken);
         }
-        return issueToken(user.get().getUserID(), user.get().getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+        return issueTokenForAccount(user.get());
+    }
+
+    public User loginVerifiedGoogleUser(String subject) {
+        return issueTokenForAccount(userRepository.findByGoogleSubject(subject)
+                .orElseThrow(() -> new UsernameNotFoundException("Conta de Google sen vincular")));
+    }
+
+    private User issueTokenForAccount(gal.usc.etse.es.restdemo.model.entity.User user) {
+        return issueToken(user.getUserID(), user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
     }
 
     public Duration getRefreshTTL() {

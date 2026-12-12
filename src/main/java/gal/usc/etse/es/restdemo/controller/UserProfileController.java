@@ -41,8 +41,17 @@ public class UserProfileController {
     @Operation(summary = "Perfil público dun usuario", description = "Valoracións, listas visibles e bancos aos que deu like.")
     @GetMapping("/{id}/profile")
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
-    public UserProfile profile(@PathVariable("id") String id, Principal principal) {
-        return profiles.get(id, principal.getName());
+    public UserProfile profile(@PathVariable("id") String id,
+                               @RequestParam(defaultValue = "true") boolean includeReviews, Principal principal) {
+        return profiles.get(id, principal.getName(), includeReviews);
+    }
+
+    @Operation(summary = "Valoracións dun usuario", description = "De cinco en cinco, das máis recentes ás máis antigas.")
+    @GetMapping("/{id}/reviews")
+    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    public Page<UserProfile.Review> reviews(@PathVariable("id") String id,
+                                            @RequestParam(defaultValue = "0") @Min(0) int page) {
+        return profiles.reviews(id, page);
     }
 
     @Operation(summary = "Resumo dun usuario")

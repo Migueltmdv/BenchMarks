@@ -22,6 +22,21 @@ class AuthenticationIntegrationTest extends IntegrationTest {
     private static final String REFRESH_COOKIE = "RefreshToken";
 
     @Test
+    void oListadoDeUsuariosManténAVersiónPaxinada() throws Exception {
+        String bearer = login("user", "1234");
+        mvc.perform(get("/users?size=2&sort=userID").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(2))
+                .andExpect(jsonPath("$.content.length()").value(2));
+        mvc.perform(get("/users?size=2&sort=userID").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header("API-Version", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2));
+        mvc.perform(get("/users").header(HttpHeaders.AUTHORIZATION, bearer).header("API-Version", "0"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void sinTokenResponde401ConWwwAuthenticateYProblemDetail() throws Exception {
         mvc.perform(get("/benches"))
                 .andExpect(status().isUnauthorized())

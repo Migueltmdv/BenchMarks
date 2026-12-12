@@ -17,6 +17,10 @@ import java.util.Optional;
 @NullMarked
 public interface UserRepository extends JpaRepository<User, String> {
     Optional<User> findByUserID(String userID);
+    Optional<User> findByGoogleSubject(String googleSubject);
+
+    @Query(value = "select user_id from users where user_id = :id for update", nativeQuery = true)
+    Optional<String> lockByUserID(@Param("id") String userId);
     Page<User> findAll(Pageable pageRequest);
 
     String SUMMARY = """

@@ -36,6 +36,22 @@ El JWT dura 15 minutos. El login deja además un refresh token (7 días) en una 
 Para registrarse (`POST /auth/register`) el usuario debe tener de 3 a 30 letras, números, `.`, `_` o `-`, y la
 contraseña al menos 8 caracteres con una mayúscula y un número.
 
+### Iniciar sesión con Google
+
+1. En Google Cloud, configura la pantalla de consentimiento y crea un cliente OAuth de tipo **Aplicación web**. Si la aplicación está en modo de prueba, añade las cuentas que usarás para probarla.
+2. Autoriza `http://localhost:18080/login/oauth2/code/google` como URI de redirección. Para producción, registra `https://TU_DOMINIO/login/oauth2/code/google` con el dominio real. La URL debe coincidir con la que usa el navegador.
+3. En local, ejecuta el script desde la raíz del proyecto. Introduce el ID y el secreto de cliente cuando los pida. El secreto se lee sin mostrarlo y las credenciales se pasan a Gradle mediante variables de entorno.
+
+```bash
+bash scripts/boot-with-google.sh
+```
+
+En producción, configura `BENCHMARKS_GOOGLE_ENABLED=true`, `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en el entorno del servicio antes de arrancar el JAR.
+
+Al activar la opción, aparece **Continuar con Google** en el acceso. El primer acceso pide un nombre de usuario de BenchMarks. Si ya tienes una cuenta local, entra en ella y usa **Vincular Google** en el perfil para conservar tus listas y valoraciones.
+
+Spring Security verifica la respuesta de Google y guarda temporalmente la identidad verificada durante la vuelta al navegador. PostgreSQL vincula el identificador estable de Google (`sub`) con el usuario de BenchMarks. `POST /auth/google/complete` devuelve el JWT propio y la cookie de renovación habitual. `POST /auth/google/link` requiere el JWT de la cuenta local. Conserva el secreto en el entorno de ejecución.
+
 | Recurso | Rutas |
 |---|---|
 | Autenticación | `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout` |
@@ -87,6 +103,7 @@ El límite admite de 1 a 100 bancos y su valor por defecto es 20.
 
 Cada perfil de ejemplo empieza con una lista pública y una privada. Los perfiles también tienen listas públicas de otras cuentas guardadas.
 
+- `GET /bench-lists/page?scope=public&sort=recent&q=vistas` busca por nombre dentro de las listas visibles y devuelve una página de resultados.
 - `POST /bench-lists` crea una lista con `{"name":"Bancos con vistas","publicList":true}`. Incluye `benchId` para crearla con un banco.
 - `PUT /bench-lists/{id}/benches/{benchId}` añade un banco a una lista propia. `DELETE` en la misma ruta lo quita.
 - `PUT /bench-lists/{id}/saved` guarda una referencia a la lista pública de otro usuario. `DELETE` en la misma ruta quita la referencia.
@@ -98,6 +115,7 @@ Cada perfil de ejemplo empieza con una lista pública y una privada. Los perfile
 - `PUT /benches/{id}/like` registra un voto por cuenta y `DELETE /benches/{id}/like` lo retira. Las dos son idempotentes y devuelven el banco con el contador `likes` actualizado. `POST` sigue funcionando como alias de `PUT`. `GET /benches/liked` devuelve los IDs votados por la cuenta activa.
 - `GET /users/search?q=nome&page=0&size=12` busca por usuario, alcume, nombre o apellidos.
 - `GET /users/{id}/profile` muestra la ficha, las valoraciones, las listas visibles y los bancos que le gustan a esa cuenta. Las listas privadas solo se incluyen en el perfil propio.
+- `GET /users/{id}/reviews?page=0` devuelve cinco valoraciones por página, empezando por las más recientes. La ficha admite `includeReviews=false` para cargar las valoraciones con esa ruta aparte.
 - `PUT /users/{id}` permite editar la descripción. Para subir la foto, usa `PUT /users/{id}/avatar` con un campo multipart `photo` (JPG o PNG, hasta 2 MB y 2048 × 2048). `DELETE /users/{id}/avatar` retira la foto.
 
 ## Pruebas

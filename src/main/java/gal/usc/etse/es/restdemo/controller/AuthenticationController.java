@@ -1,6 +1,7 @@
 package gal.usc.etse.es.restdemo.controller;
 
 import com.fasterxml.jackson.annotation.JsonView;
+import gal.usc.etse.es.restdemo.configuration.GoogleLoginConfiguration;
 import gal.usc.etse.es.restdemo.exception.DuplicateUserException;
 import gal.usc.etse.es.restdemo.exception.InvalidRefreshTokenException;
 import gal.usc.etse.es.restdemo.model.dto.User;
@@ -11,6 +12,10 @@ import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.groups.Default;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -22,8 +27,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
 
+import java.security.Principal;
 import java.time.Duration;
 
 /**
@@ -51,6 +58,9 @@ public class AuthenticationController {
     private final AuthenticationService authentication;
     private final UserService users;
     private final boolean secureCookie;
+
+    @Value("${benchmarks.google.enabled:false}")
+    private boolean googleEnabled;
 
     @Autowired
     public AuthenticationController(AuthenticationService authentication, UserService users,
@@ -97,6 +107,55 @@ public class AuthenticationController {
                 .body(createdUser);
     }
 
+    @GetMapping("google/status")
+    @SecurityRequirements
+    public ResponseEntity<GoogleStatus> googleStatus(HttpServletRequest request) {
+        var pending = googleEnabled ? GoogleLoginConfiguration.pending(request).orElse(null) : null;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new GoogleStatus(googleEnabled,
+                pending == null ? null : pending.flowToken(),
+                pending != null && users.findByGoogleSubject(pending.subject()).isPresent()));
+    }
+
+    @PostMapping(path = "google/complete", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @SecurityRequirements
+    public ResponseEntity<Void> completeGoogleLogin(@Valid @RequestBody GoogleCompletion body, HttpServletRequest request)
+            throws DuplicateUserException {
+        var verified = requireGoogleLogin(request, body.flowToken());
+        if (users.findByGoogleSubject(verified.subject()).isEmpty()) {
+            if (body.userID() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolle un nome de usuario");
+            }
+            users.registerGoogleUser(body.userID(), verified.subject());
+        }
+        var response = tokenResponse(authentication.loginVerifiedGoogleUser(verified.subject()));
+        GoogleLoginConfiguration.clearPending(request);
+        return response;
+    }
+
+    @PostMapping(path = "google/link", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    public ResponseEntity<Void> linkGoogleLogin(@Valid @RequestBody GoogleCompletion body, HttpServletRequest request,
+                                                Principal principal) {
+        var verified = requireGoogleLogin(request, body.flowToken());
+        if (!principal.getName().equals(body.userID())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A sesión non pertence á conta que queres vincular");
+        }
+        users.linkGoogleUser(principal.getName(), verified.subject());
+        GoogleLoginConfiguration.clearPending(request);
+        return ResponseEntity.noContent().build();
+    }
+
+    private GoogleLoginConfiguration.VerifiedLogin requireGoogleLogin(HttpServletRequest request, String flowToken) {
+        if (!googleEnabled) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return GoogleLoginConfiguration.pending(request).filter(login -> login.flowToken().equals(flowToken))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "O acceso con Google caducou. Comeza de novo"));
+    }
+
+    public record GoogleStatus(boolean enabled, @Nullable String flowToken, boolean registered) { }
+
+    public record GoogleCompletion(@NotBlank String flowToken,
+                                   @Nullable @Pattern(regexp = User.USER_ID_PATTERN) String userID) { }
+
     // Renueva el JWT leyendo el refresh token de la cookie. No exige un JWT válido.
     @Operation(
             summary = "Renovar o JWT",
@@ -123,8 +182,10 @@ public class AuthenticationController {
     @SecurityRequirements
     @PostMapping("logout")
     public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_TOKEN_COOKIE_NAME, required = false) @Nullable String refreshToken,
-                                       @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) @Nullable String token) {
+                                       @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) @Nullable String token,
+                                       HttpServletRequest request) {
         authentication.logout(refreshToken, token == null ? null : token.replaceFirst("^Bearer ", ""));
+        GoogleLoginConfiguration.clearPending(request);
 
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie("", REFRESH_PATH, Duration.ZERO).toString())

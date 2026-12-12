@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * CRUD de usuarios.
- * - El listado tiene dos versiones: v0 devuelve una lista y v1 una página.
+ * - El listado devuelve una página de usuarios.
  * - @JsonView(Public) evita devolver la contraseña y los roles.
  * - La edición acepta PUT (reemplazo parcial de campos) y PATCH (JSON Patch).
  */
@@ -39,16 +39,6 @@ public class UserController {
         this.users = users;
     }
 
-    // Versión 0 del listado: lista simple (sin paginación).
-    @Operation(summary = "Listar usuarios (versión 0, sen paxinar)", description = "Seleccionar con ?version=0 ou a cabeceira API-Version: 0.")
-    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE, version = "0")
-    @PreAuthorize("hasAnyRole('USER','ADMIN')")
-    @JsonView(User.Views.Public.class)
-    public ResponseEntity<List<User>> get() {
-        return ResponseEntity.ok(users.get());
-    }
-
-    // Versión 1 del listado: página con page/size/sort.
     @Operation(summary = "Listar usuarios (versión 1, paxinado)")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE, version = "1")
     @PreAuthorize("hasAnyRole('USER','ADMIN')")

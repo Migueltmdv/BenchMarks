@@ -57,10 +57,11 @@ public class BenchListController {
     public Page<BenchListService.ListEntry> page(
             @RequestParam(defaultValue = "public") @Pattern(regexp = "mine|public") String scope,
             @RequestParam(defaultValue = "recent") @Pattern(regexp = "recent|saved") String sort,
+            @RequestParam(value = "q", defaultValue = "") @Size(max = 100) String text,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "6") @Min(1) @Max(50) int size,
             Principal principal) {
-        return lists.page(principal.getName(), scope.equals("mine"), sort.equals("saved"), PageRequest.of(page, size));
+        return lists.page(principal.getName(), scope.equals("mine"), sort.equals("saved"), text, PageRequest.of(page, size));
     }
 
     @Operation(summary = "Obter unha lista", description = "Só se é pública ou propia.")

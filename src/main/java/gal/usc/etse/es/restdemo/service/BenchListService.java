@@ -56,8 +56,8 @@ public class BenchListService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Page<ListEntry> page(String userId, boolean mine, boolean mostSaved, Pageable pageable) {
-        var rows = lists.findVisiblePage(userId, mine, mostSaved, pageable);
+    public Page<ListEntry> page(String userId, boolean mine, boolean mostSaved, String text, Pageable pageable) {
+        var rows = lists.findVisiblePage(userId, mine, mostSaved, text.strip(), pageable);
         if (rows.isEmpty()) return new PageImpl<>(List.of(), pageable, rows.getTotalElements());
         var byId = lists.findByIdIn(rows.stream().map(BenchListRepository.ListPageRow::getId).toList())
                 .stream().collect(Collectors.toMap(BenchList::getId, Function.identity()));

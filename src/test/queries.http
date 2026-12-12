@@ -200,11 +200,6 @@ Authorization: {{user_token}}
 DELETE {{host}}/benches/{{bench_id}}
 Authorization: {{user_token}}
 
-### Usuarios: listado v0 (sen paxinar)
-GET {{host}}/users
-Authorization: {{admin_token}}
-API-Version: 0
-
 ### Usuarios: listado v1 (paxinado)
 GET {{host}}/users?size=5&sort=userID
 Authorization: {{admin_token}}

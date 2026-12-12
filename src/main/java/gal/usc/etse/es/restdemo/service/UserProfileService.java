@@ -21,6 +21,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -53,14 +54,20 @@ public class UserProfileService {
     }
 
     @Transactional(readOnly = true)
-    public UserProfile get(String userId, String viewerId) {
+    public UserProfile get(String userId, String viewerId, boolean includeReviews) {
         UserSummary summary = summary(userId);
-        var userReviews = reviews.findByReviewer_UserIDOrderByDateDescReviewIdDesc(userId).stream()
-                .map(review -> new UserProfile.Review(Bench.from(review.getBenchOfReview()),
-                        review.getDate(), review.getMark(), review.getNote()))
-                .toList();
+        List<UserProfile.Review> userReviews = includeReviews
+                ? reviews.findByReviewer_UserIDOrderByDateDescReviewIdDesc(userId).stream().map(UserProfile.Review::from).toList()
+                : List.of();
         return new UserProfile(summary, userReviews, lists.forProfile(userId, viewerId),
                 likes.findBenchesByUser(userId).stream().map(Bench::from).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserProfile.Review> reviews(String userId, int page) {
+        if (!users.existsById(userId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario non atopado");
+        return reviews.findByReviewer_UserIDOrderByDateDescReviewIdDesc(userId, PageRequest.of(page, 5))
+                .map(UserProfile.Review::from);
     }
 
     @Transactional(readOnly = true)

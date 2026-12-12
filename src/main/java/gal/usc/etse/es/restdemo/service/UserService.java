@@ -16,6 +16,8 @@ import gal.usc.etse.es.restdemo.repository.UserRepository;
 import gal.usc.etse.es.restdemo.repository.ValoracionRepository;
 import gal.usc.etse.es.utils.patch.JsonPatch;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
@@ -34,7 +36,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -46,6 +50,8 @@ import java.util.stream.Collectors;
 @Service
 @NullMarked
 public class UserService implements UserDetailsService {
+    @PersistenceContext
+    private EntityManager entityManager;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final BenchRepository benchRepository;
@@ -84,13 +90,6 @@ public class UserService implements UserDetailsService {
         return userRepository.findByUserID(username).orElseThrow(() -> new UsernameNotFoundException(username));
     }
 
-    // v0 del listado: todos los usuarios (sin paginar).
-    @Transactional(readOnly = true)
-    public List<User> get() {
-        return userRepository.findAll().stream().map(User::from).toList();
-    }
-
-    // v1 del listado: página de usuarios.
     @Transactional(readOnly = true)
     public Page<User> get(PageRequest page) {
         return userRepository.findAll(page).map(User::from);
@@ -103,18 +102,56 @@ public class UserService implements UserDetailsService {
     // Registro: comprueba duplicado, codifica la contraseña y asigna rol USER.
     @Transactional
     public User create(User user) throws DuplicateUserException {
-        var dbUser = userRepository.findByUserID(user.userID());
+        requireAvailableUserId(user.userID());
+        var account = newRegisteredUser(user);
+        insertAccount(account);
+        return User.from(account);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<String> findByGoogleSubject(String subject) {
+        return userRepository.findByGoogleSubject(subject).map(account -> account.getUserID());
+    }
+
+    @Transactional
+    public void registerGoogleUser(String userId, String subject) throws DuplicateUserException {
+        requireAvailableUserId(userId);
+        var account = newRegisteredUser(new User(userId, null, null, null, null, null, null, UUID.randomUUID().toString(), null));
+        account.setGoogleSubject(subject);
+        insertAccount(account);
+    }
+
+    private void insertAccount(gal.usc.etse.es.restdemo.model.entity.User account) {
+        // El alta debe insertar incluso si otra petición reserva el ID tras la comprobación.
+        entityManager.persist(account);
+    }
+
+    @Transactional
+    public void linkGoogleUser(String userId, String subject) {
+        userRepository.lockByUserID(userId).orElseThrow(() -> new UsernameNotFoundException(userId));
+        var account = loadUserByUsername(userId);
+        if (subject.equals(account.getGoogleSubject())) return;
+        if (account.getGoogleSubject() != null || findByGoogleSubject(subject).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A conta de Google xa está vinculada ou xa tes outra vinculada");
+        }
+        account.setGoogleSubject(subject);
+    }
+
+    private void requireAvailableUserId(String userId) throws DuplicateUserException {
+        var dbUser = userRepository.findByUserID(userId);
         if (dbUser.isPresent()) {
             throw new DuplicateUserException(dbUser.get());
         }
+    }
 
+    private gal.usc.etse.es.restdemo.model.entity.User newRegisteredUser(User user) {
         Role userRole = roleRepository.findByRolename("USER");
 
         gal.usc.etse.es.restdemo.model.entity.User entity = gal.usc.etse.es.restdemo.model.entity.User.from(user, passwordEncoder);
         if (entity.getRoles() == null) entity.setRoles(new java.util.HashSet<>());
         if (userRole != null) entity.addRole(userRole);
 
-        return User.from(userRepository.save(entity));
+        return entity;
     }
 
     // PUT: solo sobrescribe los campos que llegan con valor.

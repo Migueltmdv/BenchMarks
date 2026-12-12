@@ -18,8 +18,9 @@ public interface BenchListRepository extends JpaRepository<BenchList, Long> {
     String VISIBLE_LISTS = """
             from bench_lists b
             left join bench_list_saves own_save on own_save.list_id = b.id and own_save.user_id = :userId
-            where (:mine = false and b.is_public)
-               or (:mine = true and (b.owner_id = :userId or (b.is_public and own_save.list_id is not null)))
+            where ((:mine = false and b.is_public)
+                or (:mine = true and (b.owner_id = :userId or (b.is_public and own_save.list_id is not null))))
+              and (:text = '' or strpos(lower(b.name), lower(:text)) > 0)
             """;
 
     @Query(value = """
@@ -31,7 +32,7 @@ public interface BenchListRepository extends JpaRepository<BenchList, Long> {
             end desc, b.id desc
             """, countQuery = "select count(*) " + VISIBLE_LISTS, nativeQuery = true)
     Page<ListPageRow> findVisiblePage(@Param("userId") String userId, @Param("mine") boolean mine,
-                                      @Param("mostSaved") boolean mostSaved, Pageable pageable);
+                                      @Param("mostSaved") boolean mostSaved, @Param("text") String text, Pageable pageable);
 
     @EntityGraph(attributePaths = "benches")
     List<BenchList> findByIdIn(List<Long> ids);

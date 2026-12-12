@@ -6,11 +6,13 @@ const listName = document.getElementById('benchListName');
 const listVisibility = document.getElementById('benchListVisibility');
 const listDialogError = document.getElementById('benchListDialogError');
 const listSort = document.getElementById('listSort');
+const listQuery = document.getElementById('listQuery');
 const listSections = [
   {id: 'myLists', scope: 'mine', empty: 'Aínda non tes listas propias nin gardadas.'},
   {id: 'publicLists', scope: 'public', empty: 'Aínda non hai listas públicas.'}
 ];
 let listsSession;
+let listSearchText = '';
 
 for (const section of listSections) {
   section.grid = document.getElementById(section.id);
@@ -24,10 +26,17 @@ for (const section of listSections) {
   section.next.addEventListener('click', () => loadListPage(section, section.page + 1, true));
 }
 listSort.addEventListener('change', () => loadLists(true));
+bindCatalogSearch('listSearch', listQuery, text => {
+  listSearchText = text;
+  loadLists(true);
+});
 
 function loadLists(reset = false) {
   const session = currentSession();
-  reset ||= listsSession !== session;
+  if (listsSession !== session) {
+    listSearchText = listQuery.value.trim();
+    reset = true;
+  }
   listsSession = session;
   return Promise.all(listSections.map(section => {
     if (reset) {
@@ -50,10 +59,12 @@ function updateListPages(section, loading = false) {
 async function loadListPage(section, page = section.page, moveFocus = false) {
   const session = currentSession();
   const request = ++section.request;
+  const query = listSearchText;
   updateListPages(section, true);
   flash(section.status, 'Cargando listas…', 'info');
   try {
     const params = new URLSearchParams({scope: section.scope, sort: listSort.value, page, size: 6});
+    if (query) params.set('q', query);
     const data = await api(benchListsPath + '/page?' + params);
     if (session !== currentSession() || request !== section.request) return;
     const total = data.page.totalPages;
@@ -61,7 +72,7 @@ async function loadListPage(section, page = section.page, moveFocus = false) {
     if (page > lastPage) return await loadListPage(section, lastPage, moveFocus);
     const entries = data.content.map(entry => ({...entry, kind: section.scope === 'public' ? 'public' :
       entry.list.ownerId === currentUserID() ? 'own' : 'saved'}));
-    renderListGrid(section.grid, entries, section.empty);
+    renderListGrid(section.grid, entries, query ? 'Non se atoparon listas.' : section.empty);
     section.page = page;
     section.total = total;
     flash(section.status, '');
@@ -73,8 +84,50 @@ async function loadListPage(section, page = section.page, moveFocus = false) {
   }
 }
 
+function createBenchThumbnail(bench, className) {
+  const photo = document.createElement('img');
+  photo.alt = '';
+  photo.loading = 'lazy';
+  photo.className = className;
+  photo.addEventListener('error', () => {
+    const fallback = fallbackImg(bench.benchID);
+    if (photo.getAttribute('src') !== fallback) photo.src = fallback;
+  }, {once:true});
+  photo.src = benchImgSrc(bench);
+  return photo;
+}
+
+function createListSummary(list, visibility, saveCount) {
+  const summary = document.createElement('summary');
+  summary.className = 'bench-list-summary';
+  const preview = list.benches.slice(0, 6);
+  if (preview.length) {
+    const strip = document.createElement('span');
+    strip.className = 'bench-list-preview';
+    strip.setAttribute('aria-hidden', 'true');
+    preview.forEach((bench, index) => {
+      const photo = createBenchThumbnail(bench, 'bench-list-preview-photo');
+      photo.style.zIndex = preview.length - index;
+      strip.append(photo);
+    });
+    summary.append(strip);
+  }
+  const heading = document.createElement('span');
+  heading.className = 'bench-list-summary-heading';
+  const title = document.createElement('strong');
+  title.textContent = list.name;
+  const meta = document.createElement('span');
+  meta.className = 'bench-list-summary-meta';
+  const labels = [visibility, countLabel(list.benches.length, 'banco', 'bancos')];
+  if (saveCount != null && list.publicList) labels.push(countLabel(saveCount, 'gardado', 'gardados'));
+  meta.textContent = labels.join(' · ');
+  heading.append(title, meta);
+  summary.append(heading);
+  return summary;
+}
+
 function renderListGrid(grid, entries, emptyMessage) {
-  const collapsed = new Set([...grid.querySelectorAll('details:not([open])')].map(details => details.dataset.id));
+  const opened = new Set([...grid.querySelectorAll('details[open]')].map(details => details.dataset.id));
   grid.replaceChildren();
   if (!entries.length) {
     const empty = document.createElement('p');
@@ -87,18 +140,15 @@ function renderListGrid(grid, entries, emptyMessage) {
     const color = {own: 'bg-white border-emerald-200', saved: 'bg-emerald-50 border-emerald-200', public: 'bg-white border-slate-200'};
     const label = {own: 'Propia', saved: 'Gardada', public: 'Pública'};
     const details = document.createElement('details');
-    details.className = 'rounded-xl border p-3 ' + color[kind];
+    details.className = 'bench-list-card min-w-0 rounded-xl border p-3 ' + color[kind];
     details.dataset.id = list.id;
-    details.open = !collapsed.has(String(list.id));
+    details.open = opened.has(String(list.id));
     details.innerHTML = `
-      <summary class="cursor-pointer">
-        <strong>${esc(list.name)}</strong>
-        <span class="ml-1 text-xs text-slate-600">${label[kind]} · ${countLabel(list.benches.length, 'banco', 'bancos')}${list.publicList ? ' · ' + countLabel(saveCount, 'gardado', 'gardados') : ''}</span>
-      </summary>
       <p class="mt-2 text-sm text-slate-600">${kind === 'own' ? (list.publicList ? 'Pública' : 'Privada') :
         'De <button type="button" class="listOwner font-medium text-emerald-950 hover:underline">@' + esc(list.ownerId) + '</button>'}</p>
       <ul class="mt-3 grid grid-cols-2 gap-3"></ul>
       <div class="mt-3 flex flex-wrap gap-2" data-list-actions></div>`;
+    details.prepend(createListSummary(list, label[kind], saveCount));
     const items = details.querySelector('ul');
     details.querySelector('.listOwner')?.addEventListener('click', () => openPublicProfile(list.ownerId));
     for (const bench of list.benches) {
@@ -110,15 +160,7 @@ function renderListGrid(grid, entries, emptyMessage) {
       photoButton.className = 'block w-full text-left text-sm text-emerald-950 hover:underline';
       photoButton.setAttribute('aria-label', 'Ver valoracións de ' + label);
       photoButton.addEventListener('click', () => openBenchReviews(bench));
-      const photo = document.createElement('img');
-      photo.alt = '';
-      photo.loading = 'lazy';
-      photo.className = 'block w-full aspect-video object-cover bg-slate-100';
-      photo.addEventListener('error', () => {
-        const fallback = fallbackImg(bench.benchID);
-        if (photo.getAttribute('src') !== fallback) photo.src = fallback;
-      }, {once:true});
-      photo.src = benchImgSrc(bench);
+      const photo = createBenchThumbnail(bench, 'block w-full aspect-video object-cover bg-slate-100');
       const caption = document.createElement('span');
       caption.className = 'block break-words px-2 py-1';
       caption.textContent = label;
