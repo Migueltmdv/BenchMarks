@@ -16,6 +16,8 @@ API REST para valorar bancos públicos: bancos, valoraciones, fotos y usuarios, 
 
 Al arrancar se levantan los contenedores. Los datos de prueba de `src/main/resources/sql` se cargan una vez por base de datos.
 
+Con la base de desarrollo inicializada, ejecuta `bash scripts/seed-bench-photos.sh` para añadir 160 bancos de ejemplo con fotos JPEG guardadas en PostgreSQL. El script reutiliza 16 imágenes del catálogo en diez zonas de Galicia con coordenadas de demostración. Ejecutarlo de nuevo no crea duplicados.
+
 La interfaz sirve sus estilos en local. Si cambias clases de Tailwind en el HTML o JavaScript, regenera la hoja con `npx tailwindcss@3.4.17 --content './src/main/resources/static/**/*.{html,js}' --output src/main/resources/static/tailwind.css`.
 
 ## Usar la API

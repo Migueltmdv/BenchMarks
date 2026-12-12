@@ -94,7 +94,7 @@
       <main id="benchesTab" class="tabContent">
         <div class="catalog-heading">
           <div>
-            <h1 class="display-title">Bancos</h1>
+            <h1 id="benchHeading" class="display-title" tabindex="-1">Bancos</h1>
             <p id="benchCount" class="catalog-count"></p>
           </div>
           <label class="sort-control">
@@ -128,6 +128,11 @@
         </details>
         <p id="benchStatus" role="status" class="status-line mb-4 text-sm text-slate-600"></p>
         <div id="benchGrid" class="bench-grid"></div>
+        <nav id="benchPages" aria-label="Páxinas de bancos" class="mt-4 hidden items-center justify-between gap-3">
+          <button type="button" id="benchPrev" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
+          <span id="benchPageNumber" class="text-sm text-slate-600"></span>
+          <button type="button" id="benchNext" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>
+        </nav>
       </main>
       <!-- Favorites Tab -->
       <div id="favoritesTab" class="tabContent hidden space-y-4">
@@ -683,6 +688,9 @@ function showLogin(message = ''){
   sessionEpoch++;
   closeDialogs();
   benchLoadVersion++;
+  currentBenchPage = 0;
+  benchTotalPages = 0;
+  updateBenchPages();
   currentBench = null;
   for (const id of ['benchGrid', 'favoriteGrid', 'myLists', 'publicLists', 'peopleResults', 'reviewsModalBody', 'publicProfileBody']) {
     document.getElementById(id).replaceChildren();
@@ -801,28 +809,65 @@ function paintFav(button, favorite){
 
 const benchSort = document.getElementById('benchSort');
 const benchStatus = document.getElementById('benchStatus');
+const benchPages = document.getElementById('benchPages');
+const benchPrev = document.getElementById('benchPrev');
+const benchNext = document.getElementById('benchNext');
+const benchPageNumber = document.getElementById('benchPageNumber');
 let benchLoadVersion = 0;
+let currentBenchPage = 0;
+let benchTotalPages = 0;
+let displayedBenchSort = benchSort.value;
 
-benchSort.addEventListener('change', () => loadBenches());
+benchSort.addEventListener('change', () => loadBenches(0));
+benchPrev.addEventListener('click', () => goToBenchPage(currentBenchPage - 1));
+benchNext.addEventListener('click', () => goToBenchPage(currentBenchPage + 1));
 
-async function loadBenches(){
+function updateBenchPages(loading = false){
+  benchPages.classList.toggle('hidden', benchTotalPages <= 1);
+  benchPages.classList.toggle('flex', benchTotalPages > 1);
+  benchPageNumber.textContent = `Páxina ${currentBenchPage + 1} de ${benchTotalPages}`;
+  benchPrev.disabled = loading || currentBenchPage === 0;
+  benchNext.disabled = loading || currentBenchPage + 1 >= benchTotalPages;
+}
+
+async function goToBenchPage(page){
+  if (await loadBenches(page) && !document.getElementById('benchesTab').classList.contains('hidden')) {
+    document.getElementById('benchHeading').focus();
+  }
+}
+
+async function loadBenches(page = currentBenchPage){
   const version = ++benchLoadVersion;
+  const sort = benchSort.value;
   const grid=document.getElementById('benchGrid');
+  updateBenchPages(true);
   if (!grid.children.length) flash(benchStatus, 'Cargando bancos…', 'info');
   try{
-    const params = new URLSearchParams({size: '200', sort: benchSort.value});
+    const params = new URLSearchParams({page, size: 100, sort});
     const [data, likedIds] = await Promise.all([
       api('/benches?' + params), api('/benches/liked'), fetchFavoriteIds()
     ]);
     if (version !== benchLoadVersion) return;
     const liked = new Set(likedIds || []);
-    const items = (data && data.content) || [];
-    const count = data && data.page && data.page.totalElements != null ? data.page.totalElements : items.length;
+    const items = data?.content ?? [];
+    const totalPages = data?.page?.totalPages ?? 0;
+    const lastPage = Math.max(0, totalPages - 1);
+    if (page > lastPage) return await loadBenches(lastPage);
+    const count = data?.page?.totalElements ?? items.length;
     document.getElementById('benchCount').textContent = countLabel(count, 'banco', 'bancos');
     flash(benchStatus, items.length ? '' : 'Aínda non hai bancos. Engade o primeiro!', 'info');
     grid.replaceChildren(...items.map(b => benchCard(b, liked.has(b.benchID))));
+    currentBenchPage = page;
+    benchTotalPages = totalPages;
+    displayedBenchSort = sort;
+    return true;
   }catch(error){
-    if (version === benchLoadVersion) flash(benchStatus, errorText(error), 'error');
+    if (version === benchLoadVersion) {
+      benchSort.value = displayedBenchSort;
+      flash(benchStatus, errorText(error), 'error');
+    }
+  }finally{
+    if (version === benchLoadVersion) updateBenchPages();
   }
 }
 
@@ -1147,7 +1192,7 @@ benchForm.addEventListener('submit', async(e)=>{
     resetBenchPhoto();
     document.getElementById('addBenchPanel').open=false;
     msg('Banco engadido.', 'success');
-    await loadBenches();
+    await loadBenches(0);
   }catch(err){ showFormError(benchForm, benchFormMsg, err); }
   finally{ setBusy(button, false); }
 });
