@@ -109,6 +109,10 @@
             <h1 id="benchHeading" class="display-title" tabindex="-1">Bancos</h1>
             <p id="benchCount" class="catalog-count"></p>
           </div>
+          <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer select-none">
+            <input id="onlyLikedFilter" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-900">
+            <span>Só as que me gustan</span>
+          </label>
           <label class="sort-control">
             Ordenar por
             <select id="benchSort">
@@ -858,6 +862,8 @@ function paintFav(button, favorite){
 }
 
 const benchSort = document.getElementById('benchSort');
+const onlyLikedFilter = document.getElementById('onlyLikedFilter');
+onlyLikedFilter.addEventListener('change', () => loadBenches(0));
 const benchStatus = document.getElementById('benchStatus');
 const benchQuery = document.getElementById('benchQuery');
 const benchPages = document.getElementById('benchPages');
@@ -918,11 +924,13 @@ async function loadBenches(page = currentBenchPage){
     ]);
     if (version !== benchLoadVersion) return;
     const liked = new Set(likedIds || []);
-    const items = data?.content ?? [];
+    const onlyLiked = onlyLikedFilter.checked;
+    const rawItems = data?.content ?? [];
+    const items = onlyLiked ? rawItems.filter(b => liked.has(b.benchID)) : rawItems;
     const totalPages = data?.page?.totalPages ?? 0;
     const lastPage = Math.max(0, totalPages - 1);
     if (page > lastPage) return await loadBenches(lastPage);
-    const count = data?.page?.totalElements ?? items.length;
+    const count = onlyLiked ? items.length : (data?.page?.totalElements ?? items.length);
     document.getElementById('benchCount').textContent = countLabel(count, 'banco', 'bancos');
     flash(benchStatus, items.length ? '' : query ? 'Non se atoparon bancos.' : 'Aínda non hai bancos. Engade o primeiro!', 'info');
     grid.replaceChildren(...items.map(b => benchCard(b, liked.has(b.benchID))));
