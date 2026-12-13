@@ -98,6 +98,7 @@
         </nav>
         <div class="site-account">
           <span id="whoami"></span>
+          <button id="themeToggle" type="button" class="quiet-button" aria-label="Cambiar tema">🌙 Modo escuro</button>
           <button id="logoutBtn" type="button" class="quiet-button">Pechar sesión</button>
         </div>
       </header>
@@ -310,7 +311,10 @@
         </header>
         <div id="publicProfileBody" class="space-y-5 p-5"></div>
       </dialog>
-
+      <button id="scrollTopBtn" type="button" aria-label="Subir arriba" title="Subir arriba"
+              style="display:none; position:fixed; bottom:24px; right:24px; width:44px; height:44px; z-index:9999; border-radius:9999px; background-color:#022c22; color:#ffffff; border:none; box-shadow:0 4px 12px rgba(0,0,0,0.25); cursor:pointer; align-items:center; justify-content:center; font-size:20px; font-weight:bold;">
+        ↑
+      </button>
       <div id="msg" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     </section>
 
@@ -1400,6 +1404,29 @@ const googleResult = new URLSearchParams(location.search).get('google');
 if (token() && (googleResult === null || sessionStorage.getItem('linkGoogleUser'))) showApp();
 else showLogin();
 window.addEventListener('DOMContentLoaded', () => configureGoogleLogin(googleResult));
+// --- Dark Mode ---
+const themeToggle = document.getElementById('themeToggle');
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  if (themeToggle) themeToggle.textContent = dark ? '☀️ Modo claro' : '🌙 Modo escuro';
+}
+applyTheme(localStorage.getItem('theme') === 'dark');
+themeToggle?.addEventListener('click', () => {
+  const isDark = !document.documentElement.classList.contains('dark');
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  applyTheme(isDark);
+});
+// --- Scroll to top ---
+const scrollTopBtn = document.getElementById('scrollTopBtn');
+function updateScrollBtn() {
+  const scrolled = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+  scrollTopBtn.style.display = scrolled > 200 ? 'flex' : 'none';
+}
+window.addEventListener('scroll', updateScrollBtn, { passive: true });
+scrollTopBtn.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
+});
 </script>
 <script src="/bench-lists.js" defer></script>
 <script src="/user-profiles.js" defer></script>
