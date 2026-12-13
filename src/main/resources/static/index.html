@@ -98,6 +98,7 @@
         </nav>
         <div class="site-account">
           <span id="whoami"></span>
+          <button id="themeToggle" type="button" class="quiet-button" aria-label="Cambiar tema">🌙 Modo escuro</button>
           <button id="logoutBtn" type="button" class="quiet-button">Pechar sesión</button>
         </div>
       </header>
@@ -1354,6 +1355,18 @@ const googleResult = new URLSearchParams(location.search).get('google');
 if (token() && (googleResult === null || sessionStorage.getItem('linkGoogleUser'))) showApp();
 else showLogin();
 window.addEventListener('DOMContentLoaded', () => configureGoogleLogin(googleResult));
+// --- Dark Mode ---
+const themeToggle = document.getElementById('themeToggle');
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  if (themeToggle) themeToggle.textContent = dark ? '☀️ Modo claro' : '🌙 Modo escuro';
+}
+applyTheme(localStorage.getItem('theme') === 'dark');
+themeToggle?.addEventListener('click', () => {
+  const isDark = !document.documentElement.classList.contains('dark');
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  applyTheme(isDark);
+});
 </script>
 <script src="/bench-lists.js" defer></script>
 <script src="/user-profiles.js" defer></script>
