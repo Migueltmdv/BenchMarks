@@ -129,26 +129,7 @@
                  class="min-w-[12rem] flex-1 rounded-xl border border-slate-300 px-4 py-2.5">
           <button type="submit" class="primary-button">Buscar</button>
         </form>
-        <details id="addBenchPanel" class="add-bench-panel">
-          <summary class="quiet-button">Engadir banco</summary>
-          <form id="benchForm" class="flex flex-wrap gap-2 items-start">
-            <label class="flex flex-col flex-1 text-sm text-slate-600">
-              <span class="mb-1">Coordenadas (latitude, lonxitude)</span>
-              <input id="benchCords" name="cords" class="border rounded px-3 py-2" placeholder="42.8805, -8.5460" inputmode="decimal" autocomplete="off" required>
-            </label>
-            <label class="flex flex-col flex-1 text-sm text-slate-600">
-              <span class="mb-1">Tipo de banco</span>
-              <input id="benchType" name="type" class="border rounded px-3 py-2" placeholder="Madeira, pedra, metal…" maxlength="50" required>
-            </label>
-            <label class="flex flex-col text-sm text-slate-600">
-              <span class="mb-1">Foto (opcional): JPG ou PNG ata 2 MB</span>
-              <input id="benchPhoto" type="file" accept="image/jpeg,image/png" class="border rounded px-3 py-1.5 bg-slate-50">
-            </label>
-            <img id="benchPhotoPreview" class="hidden w-16 h-16 object-cover rounded border" alt="Previsualización da foto">
-            <button type="submit" class="primary-button">Engadir</button>
-            <p id="benchFormMsg" role="status" class="status-line w-full text-sm"></p>
-          </form>
-        </details>
+        <button type="button" id="openAddBenchBtn" class="primary-button mb-4">Engadir banco</button>
         <p id="benchStatus" role="status" class="status-line mb-4 text-sm text-slate-600"></p>
         <div id="benchGrid" class="bench-grid"></div>
         <nav id="benchPages" aria-label="Páxinas de bancos" class="mt-4 hidden items-center justify-between gap-3">
@@ -340,7 +321,34 @@
         <div id="reviewsModalBody" class="p-4 overflow-y-auto space-y-3"></div>
       </div>
     </dialog>
-
+    <!-- Modal para crear un novo banco -->
+    <dialog id="addBenchModal" aria-labelledby="addBenchModalTitle" style="max-height: 90vh; overflow-y: auto;" class="m-auto w-[min(94vw,32rem)] rounded-2xl shadow-2xl backdrop:bg-slate-950/60">
+      <div class="bg-white p-5 space-y-4">
+        <header class="flex items-center justify-between border-b pb-3">
+          <h2 id="addBenchModalTitle" class="text-lg font-semibold">Engadir banco</h2>
+        </header>
+        <form id="benchForm" class="grid gap-3">
+          <label class="grid gap-1 text-sm text-slate-600">
+            <span>Coordenadas (latitude, lonxitude)</span>
+            <input id="benchCords" name="cords" class="border rounded px-3 py-2" placeholder="42.8805, -8.5460" inputmode="decimal" autocomplete="off" required>
+          </label>
+          <label class="grid gap-1 text-sm text-slate-600">
+            <span>Tipo de banco</span>
+            <input id="benchType" name="type" class="border rounded px-3 py-2" placeholder="Madeira, pedra, metal…" maxlength="50" required>
+          </label>
+          <label class="grid gap-1 text-sm text-slate-600">
+            <span>Foto (opcional): JPG ou PNG ata 2 MB</span>
+            <input id="benchPhoto" type="file" accept="image/jpeg,image/png" class="border rounded px-3 py-1.5 bg-slate-50">
+          </label>
+          <img id="benchPhotoPreview" style="max-height: 140px; width: auto;" class="hidden object-cover rounded border" alt="Previsualización da foto">
+          <p id="benchFormMsg" role="status" class="status-line text-sm"></p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancelAddBenchBtn" class="quiet-button">Cancelar</button>
+            <button type="submit" class="primary-button">Engadir</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
     <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText" class="m-auto w-[min(90vw,28rem)] rounded-2xl shadow-2xl p-5 backdrop:bg-black/50">
       <form method="dialog" class="grid gap-4">
         <h2 id="confirmTitle" class="text-lg font-semibold">Confirmar</h2>
@@ -1260,6 +1268,15 @@ function readImageFile(file){
 
 const benchForm = document.getElementById('benchForm');
 const benchFormMsg = document.getElementById('benchFormMsg');
+const addBenchModal = document.getElementById('addBenchModal');
+document.getElementById('openAddBenchBtn').addEventListener('click', () => {
+  benchForm.reset();
+  resetBenchPhoto();
+  flash(benchFormMsg, '');
+  openDialog(addBenchModal);
+  document.getElementById('benchCords').focus();
+});
+document.getElementById('cancelAddBenchBtn').addEventListener('click', () => addBenchModal.close());
 const benchPhoto = document.getElementById('benchPhoto');
 const benchPhotoPreview = document.getElementById('benchPhotoPreview');
 
@@ -1312,7 +1329,7 @@ benchForm.addEventListener('submit', async(e)=>{
     await api('/benches',{method:'POST',body:JSON.stringify({cords,type,photo: photo?{photoID:photo.photoID}:null})});
     benchForm.reset();
     resetBenchPhoto();
-    document.getElementById('addBenchPanel').open=false;
+    addBenchModal.close();
     msg('Banco engadido.', 'success');
     await loadBenches(0);
   }catch(err){ showFormError(benchForm, benchFormMsg, err); }
