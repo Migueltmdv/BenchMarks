@@ -109,7 +109,10 @@ class OwnershipIntegrationTest extends IntegrationTest {
                 .andReturn();
         long photoId = json(uploaded).get("photoID").asLong();
 
+        // La imagen ya no es pública: sin JWT no se puede enumerar por ID.
         mvc.perform(get("/photos/" + photoId + "/image"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/photos/" + photoId + "/image").header(HttpHeaders.AUTHORIZATION, owner))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_PNG));
 

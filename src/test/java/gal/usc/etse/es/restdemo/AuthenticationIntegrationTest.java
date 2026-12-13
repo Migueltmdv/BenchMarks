@@ -15,6 +15,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** 401/403, refresh solo con cookie, logout y registro validado. */
@@ -34,6 +35,49 @@ class AuthenticationIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.content.length()").value(2));
         mvc.perform(get("/users").header(HttpHeaders.AUTHORIZATION, bearer).header("API-Version", "0"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void oListadoDeUsuariosNonExpónADataDeNacemento() throws Exception {
+        String bearer = login("user", "1234");
+        mvc.perform(get("/users?size=1&sort=userID").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].userID").exists())
+                .andExpect(jsonPath("$.content[0].birthday").doesNotExist());
+    }
+
+    @Test
+    void cambiarOContrasinalEsixeOActualEInvalidaOsRefreshTokens() throws Exception {
+        String user = newUser();
+        MvcResult session = loginResult(user, "Contrasinal1");
+        String bearer = session.getResponse().getHeader(HttpHeaders.AUTHORIZATION);
+        Cookie refresh = session.getResponse().getCookie(REFRESH_COOKIE);
+
+        // Sen contrasinal actual ou co actual incorrecto: 400.
+        mvc.perform(put("/users/" + user).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"NovoContrasinal1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("O contrasinal actual non é correcto"));
+        mvc.perform(put("/users/" + user).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"incorrecto\",\"password\":\"NovoContrasinal1\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Co actual correcto: cambia e invalida o refresh token anterior.
+        mvc.perform(put("/users/" + user).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Contrasinal1\",\"password\":\"NovoContrasinal1\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/auth/refresh").cookie(refresh)).andExpect(status().isUnauthorized());
+
+        // O contrasinal vello xa non vale e o novo si.
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"" + user + "\",\"password\":\"Contrasinal1\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userID\":\"" + user + "\",\"password\":\"NovoContrasinal1\"}"))
+                .andExpect(status().isNoContent());
     }
 
     @Test

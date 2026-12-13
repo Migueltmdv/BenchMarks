@@ -1,6 +1,8 @@
 package gal.usc.etse.es.restdemo.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonView;
 import gal.usc.etse.es.restdemo.model.entity.Role;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -16,7 +18,8 @@ import java.util.stream.Collectors;
 /**
  * DTO de usuario para peticiones y respuestas.
  * - @JsonAlias permite recibir 'username' al hacer login.
- * - @JsonView: Public oculta password/roles; Private (no usado) los incluye.
+ * - @JsonView(Public) oculta la contraseña, el contrasinal actual y los roles
+ *   en las respuestas; los dos campos de contraseña solo se aceptan de entrada.
  * - from(entity) nunca expone la entidad ni sus relaciones JPA.
  * - Validación: el grupo Create (registro) exige usuario y contraseña; la
  *   política de contraseña (8+ caracteres, una mayúscula y un número) es la
@@ -55,14 +58,20 @@ public record User (
         @Size(max = 500, message = "A descrición admite ata 500 caracteres")
         String description,
         
-        @JsonView(Views.Private.class)
         @NotBlank(message = "O contrasinal é obrigatorio", groups = Views.Create.class)
         @Size(min = 8, max = 100, message = "O contrasinal debe ter entre 8 e 100 caracteres")
         @Pattern(regexp = "(?=.*[A-Z])(?=.*[0-9]).*", message = "O contrasinal debe ter polo menos unha maiúscula e un número")
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
         @Schema(accessMode = Schema.AccessMode.WRITE_ONLY, example = "Contrasinal1")
         String password,
-        
-        @JsonView(Views.Private.class)
+
+        @Size(max = 100, message = "O contrasinal actual admite ata 100 caracteres")
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        @Schema(accessMode = Schema.AccessMode.WRITE_ONLY,
+                description = "Contrasinal actual, obrigatorio cando se cambia o contrasinal")
+        String currentPassword,
+
+        @JsonIgnore
         @Schema(accessMode = Schema.AccessMode.READ_ONLY)
         Set<String> roles
 ) {
@@ -78,13 +87,13 @@ public record User (
                 user.getLocation(),
                 user.getDescription(),
                 user.getPassword(),
+                null,
                 user.getRoles() == null ? Set.of() : user.getRoles().stream().map(Role::getRolename).collect(Collectors.toSet())
         );
     }
 
     public interface Views {
         interface Public {}
-        interface Private extends Public {}
         // Grupo de validación del registro (POST /auth/register).
         interface Create {}
     }

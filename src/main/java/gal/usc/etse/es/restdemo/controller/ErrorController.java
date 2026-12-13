@@ -5,6 +5,7 @@ import gal.usc.etse.es.restdemo.exception.PhotoNotFoundException;
 import gal.usc.etse.es.restdemo.exception.ValoracionNotFoundException;
 import gal.usc.etse.es.restdemo.exception.DuplicateUserException;
 import gal.usc.etse.es.restdemo.exception.InvalidRefreshTokenException;
+import gal.usc.etse.es.restdemo.exception.TooManyLoginAttemptsException;
 import gal.usc.etse.es.utils.patch.exceptions.JsonPatchFailedException;
 import io.jsonwebtoken.JwtException;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -127,6 +128,14 @@ public class ErrorController extends ResponseEntityExceptionHandler {
     public ErrorResponse handle(InvalidRefreshTokenException ex) {
         return ErrorResponse.builder(ex, problem(HttpStatus.UNAUTHORIZED, "invalid-refresh-token", "A sesión caducou. Inicia sesión de novo"))
                 .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .build();
+    }
+
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    public ErrorResponse handle(TooManyLoginAttemptsException ex) {
+        return ErrorResponse.builder(ex, problem(HttpStatus.TOO_MANY_REQUESTS, "too-many-requests",
+                        "Demasiados intentos de inicio de sesión. Téntao de novo máis tarde"))
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()))
                 .build();
     }
 
@@ -271,6 +280,7 @@ public class ErrorController extends ResponseEntityExceptionHandler {
                 case 409 -> "conflict";
                 case 413 -> "too-large";
                 case 415 -> "unsupported-media-type";
+                case 429 -> "too-many-requests";
                 default -> statusCode.is5xxServerError() ? "internal" : "error";
             }));
         }
@@ -294,6 +304,7 @@ public class ErrorController extends ResponseEntityExceptionHandler {
             case 409 -> "A operación entra en conflito co estado actual dos datos";
             case 413 -> "A petición é demasiado grande";
             case 415 -> "Tipo de contido non soportado";
+            case 429 -> "Demasiados intentos. Téntao de novo máis tarde";
             default -> status.is5xxServerError() ? INTERNAL_ERROR : "Non se puido completar a petición";
         };
     }

@@ -109,7 +109,7 @@ public class AuthenticationService {
 
         // El DTO transporta el token en el campo password; el controller
         // lo copia a la cabecera Authorization y no lo serializa.
-        return new User(username, null, null, null, null, null, null, token, new HashSet<>(roles));
+        return new User(username, null, null, null, null, null, null, token, null, new HashSet<>(roles));
     }
 
     // Renovación: el refresh token es un UUID guardado en Redis -> usuario.
@@ -117,13 +117,13 @@ public class AuthenticationService {
     public User login(String refreshToken) throws InvalidRefreshTokenException {
         Optional<RefreshToken> token = refreshTokenRepository.findById(refreshToken);
         if (token.isEmpty()) {
-            throw new InvalidRefreshTokenException(refreshToken);
+            throw new InvalidRefreshTokenException();
         }
 
         var user = userRepository.findByUserID(token.get().getUser());
         if (user.isEmpty()) {
             refreshTokenRepository.delete(token.get());
-            throw new InvalidRefreshTokenException(refreshToken);
+            throw new InvalidRefreshTokenException();
         }
         return issueTokenForAccount(user.get());
     }

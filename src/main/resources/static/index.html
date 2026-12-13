@@ -277,9 +277,12 @@
                 <label class="grid gap-1 text-sm font-medium sm:col-span-2">Sobre min
                   <textarea id="pDescription" name="description" maxlength="500" rows="3" class="rounded-lg border px-3 py-2" placeholder="Conta algo sobre ti"></textarea>
                 </label>
+                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Contrasinal actual (só para cambialo)
+                  <input id="pCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="100" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
+                </label>
                 <label class="grid gap-1 text-sm font-medium sm:col-span-2">Novo contrasinal (opcional)
                   <input id="pPassword" name="password" type="password" autocomplete="new-password" maxlength="100" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
-                  <span id="profilePasswordHelp" class="text-xs font-normal text-slate-500">Mínimo 8 caracteres, unha maiúscula e un número.</span>
+                  <span id="profilePasswordHelp" class="text-xs font-normal text-slate-500">Mínimo 8 caracteres, unha maiúscula e un número. Para cambialo, indica tamén o contrasinal actual.</span>
                 </label>
               </div>
               <button type="submit" class="primary-button">Gardar cambios</button>
@@ -488,6 +491,33 @@ async function api(path, options){
   const text = await response.text();
   if (!text) return null;
   return (response.headers.get('content-type') || '').includes('json') ? JSON.parse(text) : text;
+}
+
+// As fotos e os avatares requiren JWT, pero as etiquetas <img> non poden enviar
+// a cabeceira Authorization: descárganse coa API e amósanse desde un blob local.
+async function protectedImageUrl(path){
+  const response = await apiFetch(path);
+  return URL.createObjectURL(await response.blob());
+}
+
+function showBlobImage(image, url){
+  image.addEventListener('load', () => URL.revokeObjectURL(url), {once:true});
+  image.addEventListener('error', () => URL.revokeObjectURL(url), {once:true});
+  image.src = url;
+}
+
+async function loadProtectedImage(image, path, fallback){
+  const session = currentSession();
+  try{
+    const url = await protectedImageUrl(path);
+    if (session !== currentSession()) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    showBlobImage(image, url);
+  }catch{
+    if (fallback && image.getAttribute('src') !== fallback) image.src = fallback;
+  }
 }
 
 // --- Mensaxes, formularios e diálogos ---
@@ -807,7 +837,15 @@ function fallbackImg(benchID){
   const image = (benchID - 1) % 30 + 1;
   return '/img/img' + (image === 13 ? 23 : image) + '.jpg';
 }
-function benchImgSrc(b){ return b.photo && b.photo.photoID ? '/photos/'+encodeURIComponent(b.photo.photoID)+'/image' : fallbackImg(b.benchID); }
+function benchImagePath(b){ return b.photo && b.photo.photoID ? '/photos/'+encodeURIComponent(b.photo.photoID)+'/image' : null; }
+function loadBenchImage(image, bench){
+  const path = benchImagePath(bench);
+  if (!path) {
+    image.src = fallbackImg(bench.benchID);
+    return;
+  }
+  loadProtectedImage(image, path, fallbackImg(bench.benchID));
+}
 
 function createBenchCard(bench, likeControl, actions){
   const card = document.createElement('article');
@@ -840,7 +878,7 @@ function createBenchCard(bench, likeControl, actions){
     const fallback = fallbackImg(bench.benchID);
     if (image.getAttribute('src') !== fallback) image.src = fallback;
   }, {once:true});
-  image.src = benchImgSrc(bench);
+  loadBenchImage(image, bench);
   card.querySelector('.bench-image').addEventListener('click', ()=>openBenchReviews(bench));
   card.querySelector('.revBtn').addEventListener('click', ()=>openBenchReviews(bench));
   card.querySelector('.listBtn').addEventListener('click', ()=>openListDialog({benchId:bench.benchID}));

@@ -4,6 +4,7 @@ import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
 import gal.usc.etse.es.restdemo.exception.DuplicateUserException;
 import gal.usc.etse.es.restdemo.model.dto.Bench;
 import gal.usc.etse.es.restdemo.model.dto.User;
+import gal.usc.etse.es.restdemo.model.dto.UserSummary;
 import gal.usc.etse.es.restdemo.model.entity.Role;
 import gal.usc.etse.es.restdemo.repository.BenchListRepository;
 import gal.usc.etse.es.restdemo.repository.BenchLikeRepository;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.Optional;
@@ -90,9 +92,10 @@ public class UserService implements UserDetailsService {
         return userRepository.findByUserID(username).orElseThrow(() -> new UsernameNotFoundException(username));
     }
 
+    // El listado no expone la fecha de nacimiento ni otros datos privados.
     @Transactional(readOnly = true)
-    public Page<User> get(PageRequest page) {
-        return userRepository.findAll(page).map(User::from);
+    public Page<UserSummary> get(PageRequest page) {
+        return userRepository.findSummaries(page);
     }
 
     public User get(String userID){
@@ -116,7 +119,7 @@ public class UserService implements UserDetailsService {
     @Transactional
     public void registerGoogleUser(String userId, String subject) throws DuplicateUserException {
         requireAvailableUserId(userId);
-        var account = newRegisteredUser(new User(userId, null, null, null, null, null, null, UUID.randomUUID().toString(), null));
+        var account = newRegisteredUser(new User(userId, null, null, null, null, null, null, UUID.randomUUID().toString(), null, null));
         account.setGoogleSubject(subject);
         insertAccount(account);
     }
@@ -164,10 +167,17 @@ public class UserService implements UserDetailsService {
         if (changes.birthday() != null) db.setBirthday(changes.birthday());
         if (changes.location() != null) db.setLocation(changes.location());
         if (changes.description() != null) setDescription(db, changes.description());
+
+        boolean passwordChanged = false;
         if (changes.password() != null && !changes.password().isBlank()) {
+            requireCurrentPassword(db, changes.currentPassword());
             db.setPassword(passwordEncoder.encode(changes.password()));
+            passwordChanged = true;
         }
-        return User.from(userRepository.save(db));
+
+        User updated = User.from(userRepository.save(db));
+        if (passwordChanged) refreshTokens.deleteAllByUser(userID);
+        return updated;
     }
 
     // PATCH: aplica JSON Patch sobre el DTO y conserva el userID original.
@@ -176,17 +186,33 @@ public class UserService implements UserDetailsService {
     @Transactional
     public User update(String userID, List<JsonPatchOperation> changes) throws UsernameNotFoundException {
         User user = get(userID);
-        User document = new User(user.userID(), user.name(), user.lastName(), user.nickname(), user.birthday(),
-                user.location(), user.description(), null, null);
-        JsonNode patched = JsonPatch.apply(changes, mapper.convertValue(document, JsonNode.class));
+        // Documento explícito: los dos campos de contraseña son WRITE_ONLY y no
+        // se serializan, pero deben existir para que un 'replace' sobre ellos
+        // funcione y para que el hash actual nunca forme parte del parcheado.
+        ObjectNode document = mapper.createObjectNode();
+        document.put("userID", user.userID());
+        document.put("name", user.name());
+        document.put("lastName", user.lastName());
+        document.put("nickname", user.nickname());
+        document.put("birthday", user.birthday() == null ? null : user.birthday().toString());
+        document.put("location", user.location());
+        document.put("description", user.description());
+        document.putNull("password");
+        document.putNull("currentPassword");
+
+        JsonNode patched = JsonPatch.apply(changes, document);
         User updated = mapper.convertValue(patched, User.class);
         var violations = validator.validate(updated);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
         gal.usc.etse.es.restdemo.model.entity.User db = loadUserByUsername(userID);
+
+        boolean passwordChanged = false;
         if (updated.password() != null && !updated.password().isBlank()) {
+            requireCurrentPassword(db, updated.currentPassword());
             db.setPassword(passwordEncoder.encode(updated.password()));
+            passwordChanged = true;
         }
         if (updated.name() != null) db.setName(updated.name());
         if (updated.lastName() != null) db.setLastName(updated.lastName());
@@ -194,7 +220,19 @@ public class UserService implements UserDetailsService {
         if (updated.birthday() != null) db.setBirthday(updated.birthday());
         if (updated.location() != null) db.setLocation(updated.location());
         setDescription(db, updated.description());
-        return User.from(userRepository.save(db));
+
+        User saved = User.from(userRepository.save(db));
+        if (passwordChanged) refreshTokens.deleteAllByUser(userID);
+        return saved;
+    }
+
+    // Cambiar la contraseña exige conocer la actual: así una sesión robada no
+    // puede fijar una contraseña nueva sin el secreto original.
+    private void requireCurrentPassword(gal.usc.etse.es.restdemo.model.entity.User db, @Nullable String currentPassword) {
+        if (db.getPassword() == null || currentPassword == null || currentPassword.isBlank()
+                || !passwordEncoder.matches(currentPassword, db.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O contrasinal actual non é correcto");
+        }
     }
 
     private void setDescription(gal.usc.etse.es.restdemo.model.entity.User user, @Nullable String description) {

@@ -33,6 +33,9 @@ public interface UserRepository extends JpaRepository<User, String> {
     @Query(SUMMARY + " where u.userID = :id")
     Optional<UserSummary> findSummary(@Param("id") String userId);
 
+    @Query(value = SUMMARY, countQuery = "select count(u) from User u")
+    Page<UserSummary> findSummaries(Pageable pageable);
+
     @Query(value = SUMMARY + """
             where locate(lower(:text), lower(concat(
                 u.userID, ' ', coalesce(u.nickname, ''), ' ', coalesce(u.name, ''), ' ', coalesce(u.lastName, '')

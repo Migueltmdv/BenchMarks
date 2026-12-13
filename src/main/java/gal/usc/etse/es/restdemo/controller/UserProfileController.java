@@ -4,7 +4,6 @@ import gal.usc.etse.es.restdemo.model.dto.UserProfile;
 import gal.usc.etse.es.restdemo.model.dto.UserSummary;
 import gal.usc.etse.es.restdemo.service.UserProfileService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -61,8 +60,7 @@ public class UserProfileController {
         return profiles.summary(id);
     }
 
-    @Operation(summary = "Foto de perfil", description = "Público: úsano as etiquetas <img> do cliente.")
-    @SecurityRequirements
+    @Operation(summary = "Foto de perfil", description = "Require autenticación. O cliente descárgaa co JWT.")
     @GetMapping("/{id}/avatar")
     public ResponseEntity<byte[]> avatar(@PathVariable("id") String id) {
         var avatar = profiles.getAvatar(id);

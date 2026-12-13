@@ -1,5 +1,6 @@
 const profileForm = document.getElementById('profileForm');
 const profileStatus = document.getElementById('profileMsg');
+const currentPassword = document.getElementById('pCurrentPassword');
 const avatarFile = document.getElementById('avatarFile');
 const avatarStatus = document.getElementById('avatarStatus');
 const removeAvatar = document.getElementById('removeAvatar');
@@ -29,16 +30,25 @@ function putAvatar(container, user) {
   initials.textContent = displayName(user).split(/\s+/).slice(0, 2).map(word => [...word][0] || '').join('').toUpperCase();
   initials.setAttribute('aria-hidden', 'true');
   container.replaceChildren(initials);
-  if (user.hasAvatar) {
+  if (!user.hasAvatar) return;
+
+  const session = currentSession();
+  protectedImageUrl(userPath(user.userID) + '/avatar').then(url => {
+    if (session !== currentSession() || container.firstChild !== initials) {
+      URL.revokeObjectURL(url);
+      return;
+    }
     const image = document.createElement('img');
     image.alt = '';
     image.className = 'h-full w-full rounded-full object-cover';
     image.addEventListener('error', () => {
       if (container.firstChild === image) container.replaceChildren(initials);
     }, {once:true});
+    showBlobImage(image, url);
     container.replaceChildren(image);
-    image.src = userPath(user.userID) + '/avatar';
-  }
+  }).catch(() => {
+    // Se a imaxe non está dispoñible, quedan as iniciais.
+  });
 }
 
 function setProfileStatus(element, message, error = false) {
@@ -60,6 +70,7 @@ async function loadProfile() {
     document.getElementById(id).value = user[field] || '';
   }
   document.getElementById('pPassword').value = '';
+  currentPassword.value = '';
   profileStatus.textContent = '';
   avatarStatus.textContent = '';
   renderMyIdentity(user);
@@ -74,8 +85,15 @@ profileForm.addEventListener('submit', async event => {
     fieldError(password, passwordError);
     return;
   }
+  if (password.value && !currentPassword.value) {
+    fieldError(currentPassword, 'Indica o contrasinal actual para cambialo.');
+    return;
+  }
   const body = Object.fromEntries(Object.entries(profileFields).map(([field, id]) => [field, document.getElementById(id).value]));
-  if (password.value) body.password = password.value;
+  if (password.value) {
+    body.password = password.value;
+    body.currentPassword = currentPassword.value;
+  }
   const session = currentSession();
   const path = userPath(currentUserID());
   setBusy(submit, true);
@@ -86,6 +104,7 @@ profileForm.addEventListener('submit', async event => {
     if (session !== currentSession()) return;
     renderMyIdentity(user);
     password.value = '';
+    currentPassword.value = '';
     setProfileStatus(profileStatus, 'Perfil actualizado.');
   } catch (error) {
     if (session === currentSession()) showFormError(profileForm, profileStatus, error);

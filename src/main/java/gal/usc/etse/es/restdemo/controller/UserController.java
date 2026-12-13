@@ -2,6 +2,7 @@ package gal.usc.etse.es.restdemo.controller;
 
 import com.fasterxml.jackson.annotation.JsonView;
 import gal.usc.etse.es.restdemo.model.dto.User;
+import gal.usc.etse.es.restdemo.model.dto.UserSummary;
 import gal.usc.etse.es.restdemo.service.UserService;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,7 +24,7 @@ import java.util.List;
 
 /**
  * CRUD de usuarios.
- * - El listado devuelve una página de usuarios.
+ * - El listado devuelve una página de resúmenes, sin fecha de nacimiento.
  * - @JsonView(Public) evita devolver la contraseña y los roles.
  * - La edición acepta PUT (reemplazo parcial de campos) y PATCH (JSON Patch).
  */
@@ -42,8 +43,7 @@ public class UserController {
     @Operation(summary = "Listar usuarios (versión 1, paxinado)")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE, version = "1")
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
-    @JsonView(User.Views.Public.class)
-    public ResponseEntity<Page<User>> get(
+    public ResponseEntity<Page<UserSummary>> get(
             @RequestParam(value = "page", required = false, defaultValue = "0") @Min(0) int page,
             @RequestParam(value = "size", required = false, defaultValue = "10") @Min(1) @Max(200) int pagesize,
             @RequestParam(value = "sort", required = false, defaultValue = "") List<String> sort

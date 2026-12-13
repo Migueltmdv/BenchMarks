@@ -6,6 +6,7 @@ import gal.usc.etse.es.restdemo.exception.DuplicateUserException;
 import gal.usc.etse.es.restdemo.exception.InvalidRefreshTokenException;
 import gal.usc.etse.es.restdemo.model.dto.User;
 import gal.usc.etse.es.restdemo.service.AuthenticationService;
+import gal.usc.etse.es.restdemo.service.LoginRateLimiter;
 import gal.usc.etse.es.restdemo.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -25,6 +26,7 @@ import org.springframework.boot.web.server.Cookie;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -57,6 +59,7 @@ public class AuthenticationController {
 
     private final AuthenticationService authentication;
     private final UserService users;
+    private final LoginRateLimiter rateLimiter;
     private final boolean secureCookie;
 
     @Value("${benchmarks.google.enabled:false}")
@@ -64,9 +67,11 @@ public class AuthenticationController {
 
     @Autowired
     public AuthenticationController(AuthenticationService authentication, UserService users,
+                                    LoginRateLimiter rateLimiter,
                                     @Value("${auth.refresh.cookie-secure:true}") boolean secureCookie) {
         this.authentication = authentication;
         this.users = users;
+        this.rateLimiter = rateLimiter;
         this.secureCookie = secureCookie;
     }
 
@@ -83,12 +88,26 @@ public class AuthenticationController {
             consumes = MediaType.APPLICATION_JSON_VALUE
     )
     @PreAuthorize("isAnonymous()")
-    public ResponseEntity<Void> login(@RequestBody User user) {
+    public ResponseEntity<Void> login(@RequestBody User user, HttpServletRequest request) {
         if (user.userID() == null || user.userID().isBlank() || user.password() == null || user.password().isEmpty()) {
             throw new BadCredentialsException("Missing credentials");
         }
-        User loggedUser = authentication.login(user);
-        return tokenResponse(loggedUser);
+        String ip = clientIp(request);
+        rateLimiter.checkAllowed(ip, user.userID());
+        try {
+            User loggedUser = authentication.login(user);
+            rateLimiter.onSuccess(user.userID());
+            return tokenResponse(loggedUser);
+        } catch (AuthenticationException ex) {
+            rateLimiter.onFailure(ip, user.userID());
+            throw ex;
+        }
+    }
+
+    // request.getRemoteAddr() no se puede falsificar desde el cliente. Si algún día
+    // la app va detrás de un proxy de confianza, habrá que habilitar su ForwardedHeaderFilter.
+    private static String clientIp(HttpServletRequest request) {
+        return request.getRemoteAddr();
     }
 
     @Operation(summary = "Crear unha conta", description = "Os usuarios novos teñen sempre o rol USER.")
@@ -167,7 +186,7 @@ public class AuthenticationController {
     public ResponseEntity<Void> refresh(@CookieValue(name = REFRESH_TOKEN_COOKIE_NAME, required = false) @Nullable String refreshToken)
             throws InvalidRefreshTokenException {
         if (refreshToken == null || refreshToken.isBlank()) {
-            throw new InvalidRefreshTokenException("");
+            throw new InvalidRefreshTokenException();
         }
         User user = authentication.login(refreshToken);
         return tokenResponse(user);

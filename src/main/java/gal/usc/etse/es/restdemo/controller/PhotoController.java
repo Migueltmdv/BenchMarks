@@ -6,7 +6,6 @@ import gal.usc.etse.es.restdemo.model.dto.PhotoUpload;
 import gal.usc.etse.es.restdemo.service.PhotoService;
 import gal.usc.etse.es.utils.patch.JsonPatchOperation;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -33,7 +32,7 @@ import java.util.List;
  * - Los metadatos (resolución, tamaño) se exponen como JSON.
  * - La imagen binaria se sirve aparte en /photos/{id}/image, con su
  *   Content-Type y caché, para no cargar los bytes en los listados.
- * - /image es público; el resto de operaciones requiere autenticación.
+ * - Todas las operaciones, incluida /image, requieren autenticación.
  * - Modificar o borrar una foto: solo quien la subió o un ADMIN.
  */
 @NullMarked
@@ -74,10 +73,10 @@ public class PhotoController {
                 .body(created);
     }
 
-    // Imagen binaria. Es pública (no exige JWT) porque la usan los <img> del frontend.
+    // Imagen binaria. Exige autenticación para que no se puedan enumerar las
+    // fotos por ID; el cliente la descarga con el JWT y la muestra desde un blob.
     // Solo se sirve como imagen JPEG/PNG; cualquier otro tipo guardado se descarga como binario.
-    @Operation(summary = "Descargar a imaxe dunha foto", description = "Público: úsano as etiquetas <img> do cliente.")
-    @SecurityRequirements
+    @Operation(summary = "Descargar a imaxe dunha foto", description = "Require autenticación. O cliente descárgaa co JWT.")
     @GetMapping(path = "{id}/image", produces = {MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public ResponseEntity<byte[]> getImage(@PathVariable("id") Long id) throws PhotoNotFoundException {
         gal.usc.etse.es.restdemo.model.entity.Photo photo = photos.getPhotoEntity(id);
@@ -90,7 +89,7 @@ public class PhotoController {
                 : MediaType.APPLICATION_OCTET_STREAM;
         return ResponseEntity.ok()
                 .contentType(contentType)
-                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePublic())
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
                 .body(data);
     }
 

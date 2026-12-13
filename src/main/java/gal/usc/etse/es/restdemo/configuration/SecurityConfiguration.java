@@ -11,7 +11,6 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -31,8 +30,8 @@ import java.util.Collection;
 
 /**
  * Cadena de seguridad HTTP de la aplicación.
- * - Rutas públicas: auth, errores, documentación, estáticos, health y las imágenes.
- * - El resto requiere autenticación mediante JWT.
+ * - Rutas públicas: auth, errores, documentación, estáticos y health.
+ * - El resto, incluidas las fotos y los avatares, requiere autenticación mediante JWT.
  * - Sin CSRF y sin sesiones: cada petición se autentica con su token.
  * - Sin token válido -> 401 con 'WWW-Authenticate: Bearer'; con token pero sin
  *   permiso -> 403. Ambos con cuerpo ProblemDetail.
@@ -67,8 +66,6 @@ public class SecurityConfiguration {
                                 .requestMatchers("/", "/index.html", "/favicon.*").permitAll()
                                 .requestMatchers("/*.js", "/*.css", "/*.html", "/*.png", "/*.ico", "/assets/**").permitAll()
                                 .requestMatchers("/img/**").permitAll()              // imágenes de demostración
-                                .requestMatchers(HttpMethod.GET, "/photos/*/image").permitAll()
-                                .requestMatchers(HttpMethod.GET, "/users/*/avatar").permitAll()
                                 // --- Todo lo demás requiere usuario autenticado ---
                                 .anyRequest().authenticated()
                 )

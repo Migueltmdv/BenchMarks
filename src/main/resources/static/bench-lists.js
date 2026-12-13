@@ -93,7 +93,7 @@ function createBenchThumbnail(bench, className) {
     const fallback = fallbackImg(bench.benchID);
     if (photo.getAttribute('src') !== fallback) photo.src = fallback;
   }, {once:true});
-  photo.src = benchImgSrc(bench);
+  loadBenchImage(photo, bench);
   return photo;
 }
 
