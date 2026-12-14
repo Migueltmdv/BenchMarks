@@ -18,12 +18,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.util.DigestUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.security.Principal;
 import java.util.List;
@@ -42,11 +46,13 @@ import java.util.Set;
 public class BenchController {
     private final BenchService benches;
     private final UserService userService;
+    private final JsonMapper mapper;
 
     @Autowired
-    public BenchController(BenchService benches, UserService userService) {
+    public BenchController(BenchService benches, UserService userService, JsonMapper mapper) {
         this.benches = benches;
         this.userService = userService;
+        this.mapper = mapper;
     }
 
     // Listado paginado. 'sort=campo' ordena ascendente y 'sort=-campo' descendente.
@@ -108,7 +114,13 @@ public class BenchController {
     @GetMapping(path = "{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
     public ResponseEntity<Bench> get(@PathVariable("id") Long id) throws BenchNotFoundException {
-        return ResponseEntity.ok(benches.getBench(id));
+        Bench bench = benches.getBench(id);
+        String etag = DigestUtils.md5DigestAsHex(mapper.writeValueAsBytes(bench));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .varyBy(HttpHeaders.AUTHORIZATION)
+                .eTag("W/\"" + etag + "\"")
+                .body(bench);
     }
 
     @Operation(summary = "Dar de alta un banco",

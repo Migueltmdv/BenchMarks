@@ -1,5 +1,6 @@
 package gal.usc.etse.es.restdemo.service;
 
+import gal.usc.etse.es.restdemo.configuration.CacheConfiguration;
 import gal.usc.etse.es.restdemo.exception.ValoracionNotFoundException;
 import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
 import gal.usc.etse.es.restdemo.exception.PhotoNotFoundException;
@@ -18,6 +19,7 @@ import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -59,6 +61,7 @@ public class ValoracionService {
     // Alta: resuelve el autor, el banco (404 si no existe) y la foto opcional,
     // que tiene que estar ya subida con POST /photos por el propio usuario.
     @Transactional
+    @CacheEvict(cacheNames = CacheConfiguration.BENCH_CATALOG, allEntries = true)
     public Valoracion addValoracion(Valoracion dto, String userId) throws BenchNotFoundException, PhotoNotFoundException {
         User reviewer = users.findByUserID(userId).orElseThrow();
         Long benchId = dto.benchOfReview().benchID();
@@ -118,6 +121,7 @@ public class ValoracionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfiguration.BENCH_CATALOG, allEntries = true)
     public void deleteValoracion(Long id, String userId, boolean admin) throws ValoracionNotFoundException {
         var entity = reviews.findById(id).orElseThrow(() -> new ValoracionNotFoundException(id));
         checkAuthor(entity, userId, admin, "Só o autor ou un administrador poden borrar esta valoración");

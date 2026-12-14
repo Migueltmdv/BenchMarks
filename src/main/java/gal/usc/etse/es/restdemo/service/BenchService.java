@@ -17,6 +17,9 @@ import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
@@ -29,6 +32,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+
+import static gal.usc.etse.es.restdemo.configuration.CacheConfiguration.BENCH_CATALOG;
+import static gal.usc.etse.es.restdemo.configuration.CacheConfiguration.BENCH_DETAILS;
 
 /**
  * Lógica de negocio de bancos: alta, consulta con filtros, edición con
@@ -65,6 +71,7 @@ public class BenchService {
     // Alta: el cliente solo envía el id de una foto ya subida (o null).
     // El usuario autenticado queda como propietario del banco.
     @Transactional
+    @CacheEvict(cacheNames = BENCH_CATALOG, allEntries = true)
     public Bench addBench(Bench bench, String userId, boolean admin) throws PhotoNotFoundException {
         gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(bench, userId, admin);
         var entity = gal.usc.etse.es.restdemo.model.entity.Bench.from(bench, photo);
@@ -97,6 +104,8 @@ public class BenchService {
 
     // Listado con búsqueda libre (q), filtro por tipo o sin filtros.
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = BENCH_CATALOG, sync = true,
+            condition = "#p2.pageNumber < 3 && (#p0 == null || #p0.isBlank()) && (#p1 == null || #p1.isBlank())")
     public Page<Bench> getBenches(@Nullable String type, @Nullable String q, PageRequest page) {
         if (page.getSort().equals(Sort.by(Sort.Order.desc("reviews")))) {
             return benches.findByMostReviews(
@@ -125,12 +134,17 @@ public class BenchService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = BENCH_DETAILS, sync = true)
     public Bench getBench(Long id) throws BenchNotFoundException {
         return benches.findById(id).map(Bench::from).orElseThrow(() -> new BenchNotFoundException(id));
     }
 
     // Edición parcial: entidad -> DTO -> JSON -> aplicar parche -> DTO -> validar -> entidad.
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = BENCH_DETAILS, key = "#p0"),
+            @CacheEvict(cacheNames = BENCH_CATALOG, allEntries = true)
+    })
     public Bench updateBench(Long id, List<JsonPatchOperation> changes, String userId, boolean admin)
             throws BenchNotFoundException, PhotoNotFoundException {
         var current = lockBench(id);
@@ -154,6 +168,10 @@ public class BenchService {
     // Like idempotente: la restricción única (bench_id, user_id) evita duplicados
     // y el contador solo sube si se insertó la fila.
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = BENCH_DETAILS, key = "#p0"),
+            @CacheEvict(cacheNames = BENCH_CATALOG, allEntries = true)
+    })
     public Bench likeBench(Long id, String userId) throws BenchNotFoundException {
         var entity = lockBench(id);
         if (likes.register(id, userId) == 1) {
@@ -164,6 +182,10 @@ public class BenchService {
 
     // Quitar el like también es idempotente: solo baja el contador si existía.
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = BENCH_DETAILS, key = "#p0"),
+            @CacheEvict(cacheNames = BENCH_CATALOG, allEntries = true)
+    })
     public Bench unlikeBench(Long id, String userId) throws BenchNotFoundException {
         var entity = lockBench(id);
         if (likes.unregister(id, userId) == 1) {
@@ -191,6 +213,10 @@ public class BenchService {
     // El modelo no tiene lados inversos con cascade, así que el borrado
     // se hace a mano y dentro de una transacción para no dejar FKs huérfanas.
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = BENCH_DETAILS, key = "#p0"),
+            @CacheEvict(cacheNames = BENCH_CATALOG, allEntries = true)
+    })
     public void deleteBench(Long id, String userId, boolean admin) throws BenchNotFoundException {
         var bench = lockBench(id);
         checkOwner(bench, userId, admin, "Só quen creou o banco ou un administrador poden borralo");

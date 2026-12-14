@@ -1,5 +1,6 @@
 package gal.usc.etse.es.restdemo.service;
 
+import gal.usc.etse.es.restdemo.configuration.CacheConfiguration;
 import gal.usc.etse.es.restdemo.exception.BenchNotFoundException;
 import gal.usc.etse.es.restdemo.exception.DuplicateUserException;
 import gal.usc.etse.es.restdemo.model.dto.Bench;
@@ -23,6 +24,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -246,6 +248,7 @@ public class UserService implements UserDetailsService {
     // Borrado de cuenta: se eliminan sus listas, likes, valoraciones, foto de perfil
     // y sesiones; sus bancos y fotos se conservan sin propietario.
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfiguration.BENCH_DETAILS, CacheConfiguration.BENCH_CATALOG}, allEntries = true)
     public void delete(String userID) {
         userRepository.findByUserID(userID).ifPresent(user -> {
             for (var list : lists.findOwnedForUpdate(userID)) {

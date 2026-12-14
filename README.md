@@ -99,6 +99,14 @@ Si quedan resultados, usa el `nextCursor` de la respuesta en la siguiente petici
 `GET /benches/cursor?limit=20&cursor=42`. Al llegar al final, `nextCursor` vale `null`.
 El límite admite de 1 a 100 bancos y su valor por defecto es 20.
 
+### Cachés del catálogo
+
+BenchMarks usa Caffeine en memoria por instancia para los DTO de bancos. Cada detalle se guarda hasta 2 minutos, con un máximo de 1.000 entradas. Las tres primeras páginas sin filtros de `GET /benches` se guardan hasta 30 segundos, con un máximo de 64 entradas. La clave de cada página incluye su número, tamaño y ordenación.
+
+Las escrituras invalidan las entradas afectadas tras confirmar la transacción. Los cambios de banco o de «me gusta» invalidan el detalle y el listado correspondiente. Los cambios de metadatos de fotos y el borrado de cuentas pueden afectar a varios bancos. Las altas y bajas de valoraciones invalidan el listado, ya que pueden alterar el orden `sort=-reviews`.
+
+`GET /benches/{id}` devuelve `ETag` y `Cache-Control: no-cache, private`. Con un JWT válido, el cliente puede enviar `If-None-Match` con el `ETag` anterior y recibir `304 Not Modified` sin cuerpo si el detalle sigue igual. PostgreSQL conserva los datos y Redis sigue gestionando los usos de autenticación existentes.
+
 ### Listas de bancos
 
 Cada perfil de ejemplo empieza con una lista pública y una privada. Los perfiles también tienen listas públicas de otras cuentas guardadas.

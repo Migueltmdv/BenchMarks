@@ -1,5 +1,6 @@
 package gal.usc.etse.es.restdemo.service;
 
+import gal.usc.etse.es.restdemo.configuration.CacheConfiguration;
 import gal.usc.etse.es.restdemo.exception.PhotoNotFoundException;
 import gal.usc.etse.es.restdemo.model.dto.Photo;
 import gal.usc.etse.es.restdemo.model.dto.PhotoUpload;
@@ -13,6 +14,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -155,6 +157,7 @@ public class PhotoService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfiguration.BENCH_DETAILS, CacheConfiguration.BENCH_CATALOG}, allEntries = true)
     public Photo updatePhoto(Long id, List<JsonPatchOperation> changes, String userId, boolean admin) throws PhotoNotFoundException {
         gal.usc.etse.es.restdemo.model.entity.Photo entity = photos.findById(id).orElseThrow(() -> new PhotoNotFoundException(id));
         checkUploader(entity, userId, admin, "Só quen subiu a foto ou un administrador poden editala");
