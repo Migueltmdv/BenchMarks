@@ -1,3 +1,10 @@
+// user-profiles.js: perfil propio (#/perfil), perfiles públicos (diálogo) y búsqueda de personas
+// (#/persoas).
+//
+// El perfil se edita con JSON Patch y el avatar se sube como multipart. openPublicProfile() se abre
+// desde cualquier @usuario de la interfaz (fichas, valoraciones, listas); putAvatar() lo usa también
+// auth.js para el avatar de la cabecera.
+
 const profileForm = document.getElementById('profileForm');
 const profileStatus = document.getElementById('profileMsg');
 const currentPassword = document.getElementById('pCurrentPassword');
@@ -21,13 +28,14 @@ function userPath(userId) {
 }
 
 function displayName(user) {
-  return user.nickname?.trim() || [user.name, user.lastName].filter(Boolean).join(' ').trim() || user.userID;
+  return personName(user) || user.userID;
 }
 
+// Avatar: primero las iniciales y, si tiene foto, se sustituyen por ella cuando llega. Si mientras
+// tanto cambió la sesión o se volvió a pintar el contenedor, la foto se descarta.
 function putAvatar(container, user) {
   const initials = document.createElement('span');
-  initials.className = 'grid h-full w-full place-items-center rounded-full bg-emerald-100 font-semibold text-emerald-950';
-  initials.textContent = displayName(user).split(/\s+/).slice(0, 2).map(word => [...word][0] || '').join('').toUpperCase();
+  initials.textContent = displayName(user).split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(word => [...word][0] || '').join('').toUpperCase();
   initials.setAttribute('aria-hidden', 'true');
   container.replaceChildren(initials);
   if (!user.hasAvatar) return;
@@ -40,26 +48,50 @@ function putAvatar(container, user) {
     }
     const image = document.createElement('img');
     image.alt = '';
-    image.className = 'h-full w-full rounded-full object-cover';
     image.addEventListener('error', () => {
       if (container.firstChild === image) container.replaceChildren(initials);
     }, {once:true});
     showBlobImage(image, url);
     container.replaceChildren(image);
   }).catch(() => {
-    // Se a imaxe non está dispoñible, quedan as iniciais.
+    // Si la imagen no está disponible, se quedan las iniciales.
   });
-}
-
-function setProfileStatus(element, message, error = false) {
-  flash(element, message, error ? 'error' : 'success');
 }
 
 function renderMyIdentity(user) {
   document.getElementById('myProfileName').textContent = displayName(user);
   document.getElementById('myProfileHandle').textContent = '@' + user.userID;
   putAvatar(document.getElementById('myProfileAvatar'), user);
+  putAvatar(document.getElementById('accountAvatar'), user);
   removeAvatar.classList.toggle('hidden', !user.hasAvatar);
+}
+
+// Avatar de la cabecera con la foto real (renderAccount solo pone las iniciales, porque el JWT no
+// dice si la cuenta tiene foto).
+async function loadAccountAvatar() {
+  const session = currentSession();
+  try {
+    const user = await api(userPath(currentUserID()) + '/summary');
+    if (session === currentSession()) putAvatar(document.getElementById('accountAvatar'), user);
+  } catch {
+    // Sin datos se quedan las iniciales.
+  }
+}
+
+async function enterProfile() {
+  const logged = isLoggedIn();
+  const gate = document.getElementById('profileGate');
+  gate.classList.toggle('hidden', logged);
+  document.getElementById('profileContent').classList.toggle('hidden', !logged);
+  if (!logged) {
+    gate.replaceChildren(authGate('Inicia sesión para editar o teu perfil', 'Pon a túa foto, conta algo sobre ti e mira as túas valoracións.'));
+    return;
+  }
+  try {
+    await loadProfile();
+  } catch (error) {
+    msg(errorText(error));
+  }
 }
 
 async function loadProfile() {
@@ -71,13 +103,16 @@ async function loadProfile() {
   }
   document.getElementById('pPassword').value = '';
   currentPassword.value = '';
-  profileStatus.textContent = '';
-  avatarStatus.textContent = '';
+  flash(profileStatus, '');
+  flash(avatarStatus, '');
   renderMyIdentity(user);
 }
 
+// Los cambios del perfil se envían como JSON Patch (una operación replace por campo). Para cambiar
+// la contraseña el servidor exige también la actual (currentPassword).
 profileForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (!requireLogin('editar o teu perfil')) return;
   const submit = profileForm.querySelector('[type="submit"]');
   const password = document.getElementById('pPassword');
   const passwordError = password.value ? validatePassword(password.value) : '';
@@ -89,23 +124,22 @@ profileForm.addEventListener('submit', async event => {
     fieldError(currentPassword, 'Indica o contrasinal actual para cambialo.');
     return;
   }
-  const body = Object.fromEntries(Object.entries(profileFields).map(([field, id]) => [field, document.getElementById(id).value]));
+  const changes = Object.entries(profileFields).map(([field, id]) => ({op:'replace', path:'/' + field, value:document.getElementById(id).value}));
   if (password.value) {
-    body.password = password.value;
-    body.currentPassword = currentPassword.value;
+    changes.push({op:'replace', path:'/password', value:password.value}, {op:'replace', path:'/currentPassword', value:currentPassword.value});
   }
   const session = currentSession();
   const path = userPath(currentUserID());
   setBusy(submit, true);
-  setProfileStatus(profileStatus, '');
+  flash(profileStatus, '');
   try {
-    await api(path, {method:'PUT', body:JSON.stringify(body)});
+    await api(path, {method:'PATCH', headers:{'Content-Type':'application/json-patch+json'}, body:JSON.stringify(changes)});
     const user = await api(path + '/summary');
     if (session !== currentSession()) return;
     renderMyIdentity(user);
     password.value = '';
     currentPassword.value = '';
-    setProfileStatus(profileStatus, 'Perfil actualizado.');
+    flash(profileStatus, 'Perfil gardado.', 'success');
   } catch (error) {
     if (session === currentSession()) showFormError(profileForm, profileStatus, error);
   } finally {
@@ -113,6 +147,7 @@ profileForm.addEventListener('submit', async event => {
   }
 });
 
+// Sube (PUT) o quita (DELETE) el avatar y vuelve a pintar la identidad con los datos nuevos.
 async function updateAvatar(options, success) {
   const session = currentSession();
   const path = userPath(currentUserID());
@@ -123,9 +158,9 @@ async function updateAvatar(options, success) {
     const user = await api(path + '/summary');
     if (session !== currentSession()) return;
     renderMyIdentity(user);
-    setProfileStatus(avatarStatus, success);
+    flash(avatarStatus, success, 'success');
   } catch (error) {
-    if (session === currentSession()) setProfileStatus(avatarStatus, errorText(error), true);
+    if (session === currentSession()) flash(avatarStatus, errorText(error), 'error');
   } finally {
     avatarFile.disabled = false;
     removeAvatar.disabled = false;
@@ -133,6 +168,7 @@ async function updateAvatar(options, success) {
   }
 }
 
+// Se comprueba en el cliente el mismo límite que aplica el servidor (2 MB, 2048 × 2048).
 avatarFile.addEventListener('change', async () => {
   const file = avatarFile.files[0];
   if (!file) return;
@@ -146,7 +182,7 @@ avatarFile.addEventListener('change', async () => {
     }
   }
   if (error) {
-    setProfileStatus(avatarStatus, error, true);
+    flash(avatarStatus, error, 'error');
     avatarFile.value = '';
     return;
   }
@@ -159,13 +195,18 @@ removeAvatar.addEventListener('click', () => updateAvatar({method:'DELETE'}, 'Fo
 document.getElementById('previewProfile').addEventListener('click', () => openPublicProfile(currentUserID()));
 document.getElementById('closePublicProfile').addEventListener('click', () => publicProfileDialog.close());
 
+// --- Perfil público (diálogo) ---
+// El perfil y su primera página de valoraciones se piden a la vez. isCurrent() comprueba que la
+// respuesta sigue valiendo: mismo perfil, misma sesión y diálogo aún abierto.
+
 let profileRequest = 0;
 async function openPublicProfile(userId) {
   const request = ++profileRequest;
   const session = currentSession();
-  publicProfileBody.textContent = 'Cargando o perfil…';
+  document.getElementById('publicProfileTitle').textContent = '@' + userId;
+  showState(publicProfileBody, 'loading', 'Cargando o perfil…');
   openDialog(publicProfileDialog);
-  publicProfileDialog.scrollTop = 0;
+  publicProfileBody.scrollTop = 0;
   const isCurrent = () => request === profileRequest && session === currentSession() && publicProfileDialog.open;
   try {
     const [profile, reviews] = await Promise.all([
@@ -174,38 +215,38 @@ async function openPublicProfile(userId) {
     ]);
     if (isCurrent()) renderPublicProfile(profile, reviews, isCurrent);
   } catch (error) {
-    if (isCurrent()) publicProfileBody.textContent = errorText(error);
+    if (isCurrent()) showLoadError(publicProfileBody, error, 'Entra para ver os perfís', 'Polo momento os perfís só se ven con sesión iniciada.');
   }
 }
 
 function renderPublicProfile({user, lists, likes}, reviews, isCurrent) {
   publicProfileBody.innerHTML = `
-    <div class="rounded-xl bg-slate-50 p-4">
-      <div class="flex items-center gap-4">
-        <div data-avatar class="h-16 w-16 shrink-0 rounded-full bg-emerald-100 text-xl"></div>
+    <div>
+      <div class="public-profile-head">
+        <div data-avatar class="avatar avatar-md"></div>
         <div class="min-w-0">
-          <h3 class="break-words text-xl font-semibold text-slate-900">${esc(displayName(user))}</h3>
-          <p class="break-words text-sm text-slate-600">@${esc(user.userID)}${user.location ? ' · ' + esc(user.location) : ''}</p>
+          <p class="person-name">${esc(displayName(user))}</p>
+          <p class="person-handle">@${esc(user.userID)}${user.location ? ', ' + esc(user.location) : ''}</p>
         </div>
       </div>
-      ${user.description ? '<p class="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">' + esc(user.description) + '</p>' : ''}
+      ${user.description ? '<p class="mt-3 whitespace-pre-wrap break-words">' + esc(user.description) + '</p>' : ''}
     </div>`;
   putAvatar(publicProfileBody.querySelector('[data-avatar]'), user);
 
   renderProfileReviews(user.userID, reviews, isCurrent);
 
-  const listItems = profileSection('Listas', lists.length, 'Non hai listas visibles.');
+  const listItems = profileSection('Listas', lists.length, 'Non ten listas visibles.');
   for (const list of lists) {
     const item = document.createElement('li');
     const detail = document.createElement('details');
-    detail.className = 'rounded-xl border border-slate-200 p-3';
+    detail.className = 'bench-list-card';
     detail.append(createListSummary(list, list.publicList ? 'Pública' : 'Privada'));
     const benches = document.createElement('ul');
-    benches.className = 'mt-2 grid gap-2 sm:grid-cols-2';
+    benches.className = 'mt-3 grid gap-2 sm:grid-cols-2';
     if (!list.benches.length) {
       const empty = document.createElement('li');
-      empty.className = 'text-sm text-slate-500';
-      empty.textContent = 'Lista sen bancos.';
+      empty.className = 'muted small';
+      empty.textContent = 'Esta lista aínda non ten bancos.';
       benches.append(empty);
     }
     for (const bench of list.benches) {
@@ -218,8 +259,8 @@ function renderPublicProfile({user, lists, likes}, reviews, isCurrent) {
     listItems.append(item);
   }
 
-  const likedItems = profileSection('Gústame', likes.length, 'Aínda non marcou ningún banco.');
-  if (likes.length) likedItems.classList.add('grid', 'sm:grid-cols-2');
+  const likedItems = profileSection('Gústanlle', likes.length, 'Aínda non marcou ningún banco.');
+  if (likes.length) likedItems.classList.add('sm:grid-cols-2');
   for (const bench of likes) {
     const item = document.createElement('li');
     item.append(profileBenchButton(bench, true));
@@ -231,31 +272,32 @@ function loadProfileReviews(userId, page) {
   return api(userPath(userId) + '/reviews?' + new URLSearchParams({page}));
 }
 
+// Valoraciones del perfil con su propio paginador dentro del diálogo.
 function renderProfileReviews(userId, firstPage, isCurrent) {
   let current = firstPage;
   const items = profileSection('Valoracións', current.page.totalElements, 'Aínda non publicou valoracións.');
-  items.replaceChildren(...current.content.map(profileReviewItem));
+  items.replaceChildren(...collectionItems(current).map(profileReviewItem));
   if (current.page.totalPages <= 1) return;
 
   const section = items.parentElement;
   const heading = section.querySelector('h3');
   heading.tabIndex = -1;
   const status = document.createElement('p');
-  status.className = 'status-line text-sm';
+  status.className = 'status-line form-message';
   status.setAttribute('role', 'status');
   const nav = document.createElement('nav');
-  nav.className = 'flex items-center justify-between gap-3';
+  nav.className = 'pager';
+  nav.style.marginTop = '.5rem';
   nav.setAttribute('aria-label', 'Páxinas de valoracións');
   nav.innerHTML = `
-    <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
-    <span class="text-sm text-slate-600" aria-live="polite"></span>
-    <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>`;
+    <button type="button" class="button button-quiet">Anterior</button>
+    <span aria-live="polite"></span>
+    <button type="button" class="button button-quiet">Seguinte</button>`;
   const [prev, label, next] = nav.children;
   section.append(status, nav);
 
   function updatePager(loading = false) {
     const {number, totalPages} = current.page;
-    nav.classList.toggle('flex', totalPages > 1);
     nav.classList.toggle('hidden', totalPages <= 1);
     prev.disabled = loading || number === 0;
     next.disabled = loading || number + 1 >= totalPages;
@@ -273,8 +315,9 @@ function renderProfileReviews(userId, firstPage, isCurrent) {
       if (!isCurrent()) return;
       current = data;
       heading.querySelector('span').textContent = `(${data.page.totalElements})`;
-      items.replaceChildren(...data.content.map(profileReviewItem));
-      if (!data.content.length) flash(status, 'Aínda non publicou valoracións.', 'info');
+      const reviews = collectionItems(data);
+      items.replaceChildren(...reviews.map(profileReviewItem));
+      if (!reviews.length) flash(status, 'Aínda non publicou valoracións.', 'info');
       heading.focus();
     } catch (error) {
       if (isCurrent()) flash(status, errorText(error), 'error');
@@ -290,18 +333,24 @@ function renderProfileReviews(userId, firstPage, isCurrent) {
 
 function profileReviewItem(review) {
   const item = document.createElement('li');
-  item.className = 'rounded-xl border border-slate-200 p-3';
+  item.className = 'profile-review';
   const header = document.createElement('div');
-  header.className = 'flex flex-wrap items-center justify-between gap-2';
+  header.className = 'profile-review-head';
   if (review.bench) header.append(profileBenchButton(review.bench));
   const mark = document.createElement('span');
-  mark.className = 'rounded-lg bg-emerald-50 px-2 py-1 text-sm font-medium text-emerald-950';
-  mark.textContent = [formatDate(review.date), review.mark == null ? null : review.mark + '/10'].filter(Boolean).join(' · ');
-  header.append(mark);
+  mark.className = 'mark-badge';
+  mark.textContent = review.mark == null ? '' : review.mark + '/10';
+  const date = document.createElement('span');
+  date.className = 'muted small';
+  date.textContent = formatDate(review.date);
+  const right = document.createElement('span');
+  right.className = 'flex items-center gap-2';
+  right.append(date, mark);
+  header.append(right);
   item.append(header);
   if (review.note) {
     const comment = document.createElement('p');
-    comment.className = 'mt-2 whitespace-pre-wrap break-words text-sm text-slate-700';
+    comment.className = 'review-note mt-2 small';
     comment.textContent = review.note;
     item.append(comment);
   }
@@ -310,16 +359,13 @@ function profileReviewItem(review) {
 
 function profileSection(title, count, emptyMessage) {
   const section = document.createElement('section');
-  section.className = 'space-y-2';
-  section.innerHTML = `<h3 class="font-semibold text-slate-900">${title} <span class="text-sm font-normal text-slate-600">(${count})</span></h3>`;
+  section.className = 'profile-section';
+  section.innerHTML = `<h3>${esc(title)} <span>(${esc(count)})</span></h3>`;
   const items = document.createElement('ul');
-  items.className = 'gap-2';
-  if (count) {
-    items.classList.add('grid');
-    section.append(items);
-  } else {
+  if (count) section.append(items);
+  else {
     const empty = document.createElement('p');
-    empty.className = 'text-sm text-slate-500';
+    empty.className = 'muted small';
     empty.textContent = emptyMessage;
     section.append(empty);
   }
@@ -330,17 +376,15 @@ function profileSection(title, count, emptyMessage) {
 function profileBenchButton(bench, withPhoto = false) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'flex w-full items-center gap-2 rounded-lg text-left text-sm font-medium text-emerald-950 hover:underline';
-  if (withPhoto) {
-    button.append(createBenchThumbnail(bench, 'h-12 w-16 shrink-0 rounded-md object-cover'));
-  }
-  button.append((bench.type || 'Banco') + ' #' + bench.benchID);
-  button.addEventListener('click', () => {
-    publicProfileDialog.close();
-    openBenchReviews(bench);
-  });
+  button.className = 'profile-bench-link';
+  if (withPhoto) button.append(createBenchThumbnail(bench, ''));
+  button.append(benchName(bench));
+  button.addEventListener('click', () => openBench(bench));
   return button;
 }
+
+// --- Búsqueda de personas ---
+// Se busca mientras se escribe, con 250 ms de espera para no lanzar una petición por tecla.
 
 let currentSearchPage = 0;
 let currentSearchText = '';
@@ -351,25 +395,26 @@ async function loadUserSearch(page, text = currentSearchText) {
   const request = ++searchRequest;
   const session = currentSession();
   currentSearchText = text;
-  peopleStatus.textContent = 'Buscando…';
+  showState(peopleStatus, 'loading', 'Buscando…');
   peopleResults.replaceChildren();
   peoplePages.classList.add('hidden');
-  peoplePages.classList.remove('flex');
   try {
     const params = new URLSearchParams({q:text, page, size:12});
     const data = await api('/users/search?' + params);
     if (request !== searchRequest || session !== currentSession()) return;
     currentSearchPage = page;
-    peopleStatus.textContent = data.content.length ? '' : 'Non se atoparon usuarios.';
-    for (const user of data.content) {
+    const users = collectionItems(data);
+    if (users.length) peopleStatus.replaceChildren();
+    else showState(peopleStatus, 'empty', 'Non atopamos a ninguén', 'Proba co nome de usuario ou co alcume.');
+    for (const user of users) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-emerald-400 hover:bg-emerald-50';
+      button.className = 'person-card';
       button.innerHTML = `
-        <span data-avatar class="h-12 w-12 shrink-0 rounded-full"></span>
+        <span data-avatar class="avatar avatar-md"></span>
         <span class="min-w-0">
-          <span class="block break-words font-semibold text-slate-900">${esc(displayName(user))}</span>
-          <span class="block break-words text-sm text-slate-600">@${esc(user.userID)}</span>
+          <span class="person-name">${esc(displayName(user))}</span>
+          <span class="person-handle">@${esc(user.userID)}</span>
         </span>`;
       putAvatar(button.querySelector('[data-avatar]'), user);
       button.addEventListener('click', () => openPublicProfile(user.userID));
@@ -377,12 +422,13 @@ async function loadUserSearch(page, text = currentSearchText) {
     }
     const total = data.page?.totalPages || 0;
     peoplePages.classList.toggle('hidden', total <= 1);
-    peoplePages.classList.toggle('flex', total > 1);
     document.getElementById('peoplePageNumber').textContent = `Páxina ${page + 1} de ${total}`;
     peoplePrev.disabled = page === 0;
     peopleNext.disabled = page + 1 >= total;
   } catch (error) {
-    if (request === searchRequest && session === currentSession()) peopleStatus.textContent = errorText(error);
+    if (request === searchRequest && session === currentSession()) {
+      showLoadError(peopleStatus, error, 'Entra para buscar persoas', 'Polo momento a busca de persoas só funciona con sesión iniciada.');
+    }
   }
 }
 
@@ -395,7 +441,6 @@ peopleQuery.addEventListener('input', () => {
   const session = currentSession();
   searchRequest++;
   peoplePages.classList.add('hidden');
-  peoplePages.classList.remove('flex');
   searchTimer = setTimeout(() => {
     if (session === currentSession()) loadUserSearch(0, peopleQuery.value.trim());
   }, 250);

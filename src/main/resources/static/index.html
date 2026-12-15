@@ -3,1447 +3,524 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bancos para sentar</title>
+  <meta name="theme-color" content="#1d4e3b">
+  <title>BenchMarks</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=1">
+  <link rel="preload" href="/assets/fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/overpass-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/tailwind.css">
   <link rel="stylesheet" href="/site.css">
+  <script>
+    // Antes de pintar nada: aplica el tema oscuro aquí para que la página no parpadee en claro.
+    if ((localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
 </head>
 <body>
-  <div id="app" class="site-shell">
-    <!-- Login -->
-    <section id="loginView" class="auth-layout">
-      <div class="auth-content">
-        <div class="auth-form">
-          <h1 id="authTitle" class="display-title">Accede á túa conta</h1>
-          <div id="authSwitch" class="auth-switch">
-            <button type="button" id="tabLogin" aria-pressed="true" aria-controls="loginForm">Acceder</button>
-            <button type="button" id="tabRegister" aria-pressed="false" aria-controls="registerForm">Crear conta</button>
-          </div>
+  <a class="skip-link" href="#main">Ir ao contido</a>
 
-          <form id="loginForm" class="space-y-4">
-            <div>
-              <label for="username">Usuario</label>
-              <input id="username" name="userID" autocomplete="username" required>
-            </div>
-            <div>
-              <label for="password">Contrasinal</label>
-              <input id="password" type="password" autocomplete="current-password" required>
-            </div>
-            <button type="submit" class="primary-button">Entrar</button>
-          </form>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="#/" class="wordmark" aria-label="BenchMarks, inicio">
+        <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+          <rect x="5" y="5" width="22" height="3.2" rx="1"/><rect x="5" y="10" width="22" height="3.2" rx="1"/>
+          <rect x="3" y="16.5" width="26" height="3.6" rx="1"/>
+          <path d="M8.2 8v8.5h2V8zM21.8 8v8.5h2V8zM6.3 20h2.2l-1 7H5.3zM23.5 20h2.2l1 7h-2.2z"/>
+        </svg>
+        <span>BenchMarks</span>
+      </a>
+      <nav class="site-nav" aria-label="Navegación principal">
+        <a href="#/" data-nav="catalog">Bancos</a>
+        <a href="#/favoritos" data-nav="favorites">Favoritos</a>
+        <a href="#/listas" data-nav="lists">Listas</a>
+        <a href="#/persoas" data-nav="people">Persoas</a>
+      </nav>
+      <div class="site-account">
+        <a href="#/novo-banco" class="button button-accent button-new-bench" data-nav="newBench" aria-label="Novo banco">
+          <svg data-icon="plus"></svg><span class="new-bench-label">Novo banco</span>
+        </a>
+        <button id="themeToggle" type="button" class="icon-button" aria-label="Tema escuro" aria-pressed="false"></button>
+        <a id="accountChip" href="#/perfil" class="account-chip hidden" data-nav="profile">
+          <span id="accountAvatar" class="avatar"></span><span id="whoami"></span>
+        </a>
+        <button id="logoutBtn" type="button" class="button button-quiet hidden">Saír</button>
+        <a id="signInLink" href="#/entrar" class="button button-primary">Entrar</a>
+      </div>
+    </div>
+  </header>
 
-          <form id="registerForm" class="space-y-4 hidden">
-            <div>
-              <label for="rUsername">Usuario</label>
-              <input id="rUsername" name="userID" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]+"
-                     data-pattern-message="Usa só letras sen til, números, punto, guión ou guión baixo." aria-describedby="rUsernameHint" required>
-              <p id="rUsernameHint" class="mt-2 text-xs text-slate-600">De 3 a 30 caracteres: letras, números, «.», «_» ou «-».</p>
-            </div>
-            <div>
-              <label for="rName">Nome</label>
-              <input id="rName" name="name" autocomplete="given-name" maxlength="60" required>
-            </div>
-            <div>
-              <label for="rPassword">Contrasinal</label>
-              <input id="rPassword" name="password" type="password" autocomplete="new-password" maxlength="100" aria-describedby="rPasswordHint" required>
-              <p id="rPasswordHint" class="mt-2 text-xs text-slate-600">Mínimo 8 caracteres, unha maiúscula e un número.</p>
-            </div>
-            <button type="submit" class="primary-button">Crear conta</button>
-          </form>
+  <main id="main" class="shell" tabindex="-1">
 
-          <a id="googleSignIn" href="/oauth2/authorization/google" class="quiet-button mt-4 hidden">Continuar con Google</a>
-          <form id="googleSignup" class="space-y-4 hidden">
-            <div>
-              <label for="googleUsername">Escolle un nome de usuario</label>
-              <input id="googleUsername" name="userID" autocomplete="username" minlength="3" maxlength="30"
-                     pattern="[A-Za-z0-9._\-]+" aria-describedby="googleUsernameHint" required>
-              <p id="googleUsernameHint" class="mt-2 text-xs text-slate-600">De 3 a 30 caracteres: letras, números, «.», «_» ou «-».</p>
-            </div>
-            <button type="submit" class="primary-button">Crear conta</button>
-            <a href="/" class="quiet-button">Cancelar</a>
-          </form>
-
-          <div id="loginMsg" role="status" class="mt-4 text-sm"></div>
+    <!-- Catálogo -->
+    <section id="catalogView" class="view" data-view="catalog" aria-labelledby="benchHeading">
+      <div class="catalog-hero">
+        <h1 id="benchHeading" class="display-title" tabindex="-1">Onde sentamos hoxe?</h1>
+        <p class="lede">Bancos públicos de Galicia, valorados por quen se senta neles. Busca un, mira se terá sombra e deixa a túa nota.</p>
+      </div>
+      <form id="benchSearch" class="toolbar" role="search" aria-label="Buscar bancos">
+        <div class="search-field">
+          <svg data-icon="search"></svg>
+          <label for="benchQuery" class="sr-only">Buscar bancos por tipo ou coordenadas</label>
+          <input id="benchQuery" class="input" type="search" maxlength="100" placeholder="Madeira, pedra, 42.88…">
+          <button type="submit" class="button button-primary">Buscar</button>
+        </div>
+        <label class="field">
+          <span class="field-label">Tipo</span>
+          <select id="benchTypeFilter" class="select">
+            <option value="">Todos</option>
+            <option value="Wooden">Madeira</option>
+            <option value="Stone">Pedra</option>
+            <option value="Metal">Metal</option>
+            <option value="Concrete">Formigón</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Ordenar por</span>
+          <select id="benchSort" class="select">
+            <option value="-likes,-benchID">Máis populares</option>
+            <option value="-averageMark,-reviews,-benchID">Mellor valorados</option>
+            <option value="-reviews,-benchID">Máis valoracións</option>
+            <option value="-createdAt,-benchID">Máis recentes</option>
+          </select>
+        </label>
+      </form>
+      <div class="filter-row">
+        <label class="check-chip">
+          <input id="onlyLikedFilter" type="checkbox">
+          <span>Só os que me gustan</span>
+        </label>
+        <label class="check-chip">
+          <input id="nearMeFilter" type="checkbox">
+          <span>Preto de min (5 km)</span>
+        </label>
+      </div>
+      <div class="catalog-bar">
+        <p id="benchCount" class="catalog-count" aria-live="polite"></p>
+        <div class="segmented" role="group" aria-label="Como ver os bancos">
+          <button type="button" id="catalogGridBtn" aria-pressed="true"><svg data-icon="grid"></svg>Galería</button>
+          <button type="button" id="catalogMapBtn" aria-pressed="false"><svg data-icon="map"></svg>Mapa</button>
         </div>
       </div>
-      <div class="auth-brand">
-        <div class="wordmark">
-          <div class="brand-mark">
-            <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 14h16M6 14V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6M6 14v4M18 14v4"></path>
-            </svg>
+      <div id="benchStatus" role="status"></div>
+      <div id="benchGrid" class="bench-grid"></div>
+      <div id="benchMapPanel" class="catalog-map hidden" role="region" aria-label="Mapa dos bancos desta páxina"></div>
+      <nav id="benchPages" aria-label="Páxinas de bancos" class="pager hidden">
+        <button type="button" id="benchPrev" class="button button-quiet">Anterior</button>
+        <span id="benchPageNumber"></span>
+        <button type="button" id="benchNext" class="button button-quiet">Seguinte</button>
+      </nav>
+    </section>
+
+    <!-- Ficha de un banco -->
+    <section id="benchView" class="view hidden" data-view="bench" aria-labelledby="benchDetailTitle">
+      <a href="#/" class="back-link"><svg data-icon="chevron-left"></svg>Todos os bancos</a>
+      <div id="benchDetailStatus" role="status"></div>
+      <div id="benchDetail" class="hidden">
+        <div class="bench-hero">
+          <figure class="bench-hero-photo">
+            <img id="benchDetailPhoto" alt="">
+            <span id="benchDetailPlaque" class="plaque plaque-lg"></span>
+          </figure>
+          <div class="bench-hero-info">
+            <div>
+              <h1 id="benchDetailTitle" class="display-title" tabindex="-1"></h1>
+              <p id="benchDetailMeta" class="bench-meta mt-3"></p>
+            </div>
+            <div id="benchDetailRating" class="bench-rating rating-lg"></div>
+            <div id="benchDetailActions" class="bench-detail-actions"></div>
+            <div id="benchDetailMap" class="bench-mini-map" role="region" aria-label="Situación do banco"></div>
+            <div class="map-links">
+              <a id="benchMapsLink" class="button-link" target="_blank" rel="noopener noreferrer"><svg data-icon="pin"></svg>Abrir en Google Maps</a>
+              <a id="benchDirectionsLink" class="button-link" target="_blank" rel="noopener noreferrer"><svg data-icon="route"></svg>Como chegar</a>
+            </div>
           </div>
-          <span>BenchMarks</span>
+        </div>
+
+        <div class="bench-columns">
+          <section aria-labelledby="reviewsHeading">
+            <h2 id="reviewsHeading" class="section-title mb-4">Valoracións</h2>
+            <form id="reviewForm" class="review-form" novalidate>
+              <fieldset class="mark-picker" data-mark-picker="reviewMark">
+                <legend class="field-label">A túa nota</legend>
+              </fieldset>
+              <label class="field">
+                <span class="field-label">Comentario <span class="muted">(opcional)</span></span>
+                <textarea id="reviewNote" name="note" maxlength="2000" rows="3" class="textarea" placeholder="Que tal se está? Sombra, vistas, ruído…"></textarea>
+              </label>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <p id="reviewMsg" role="status" class="status-line form-message"></p>
+                <button type="submit" class="button button-primary ml-auto">Publicar valoración</button>
+              </div>
+            </form>
+            <div id="reviewGate" class="hidden"></div>
+            <div id="reviewsList" class="review-list" aria-live="polite"></div>
+          </section>
+
+          <aside class="panel" aria-labelledby="shadeHeading">
+            <h2 id="shadeHeading" class="panel-title">Terá sombra?</h2>
+            <p class="muted small mb-4">Calculado coa posición do sol e a nubosidade prevista para este banco.</p>
+            <form id="shadeForm" class="shade-form">
+              <label class="field"><span class="field-label">Día</span>
+                <input id="shadeDate" name="date" type="date" class="input" required>
+              </label>
+              <label class="field"><span class="field-label">Dende</span>
+                <input id="shadeFrom" name="from" type="number" min="0" max="23" step="1" inputmode="numeric" value="8" class="input" required>
+              </label>
+              <label class="field"><span class="field-label">Ata</span>
+                <input id="shadeTo" name="to" type="number" min="0" max="23" step="1" inputmode="numeric" value="20" class="input" required>
+              </label>
+              <button type="submit" class="button button-quiet">Consultar a sombra</button>
+            </form>
+            <p id="shadeMsg" role="status" class="status-line form-message mt-3"></p>
+            <div id="shadeResult" aria-live="polite"></div>
+          </aside>
         </div>
       </div>
     </section>
 
-    <!-- App -->
-    <section id="appView" class="hidden">
-      <header class="site-header">
-        <div class="wordmark">
-          <div class="brand-mark">
-            <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 14h16M6 14V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6M6 14v4M18 14v4"></path>
-            </svg>
-          </div>
-          <span>BenchMarks</span>
-        </div>
-        <nav class="site-nav" aria-label="Navegación principal">
-          <button type="button" class="tabBtn" data-tab="benches" aria-current="page">Bancos</button>
-          <button type="button" class="tabBtn" data-tab="favorites">Favoritos</button>
-          <button type="button" class="tabBtn" data-tab="lists">Listas</button>
-          <button type="button" class="tabBtn" data-tab="people">Usuarios</button>
-          <button type="button" class="tabBtn" data-tab="profile">Perfil</button>
-        </nav>
-        <div class="site-account">
-          <span id="whoami"></span>
-          <button id="themeToggle" type="button" class="quiet-button" aria-label="Cambiar tema">🌙 Modo escuro</button>
-          <button id="logoutBtn" type="button" class="quiet-button">Pechar sesión</button>
-        </div>
+    <!-- Nuevo banco -->
+    <section id="newBenchView" class="view hidden" data-view="newBench" aria-labelledby="newBenchHeading">
+      <a href="#/" class="back-link"><svg data-icon="chevron-left"></svg>Todos os bancos</a>
+      <header class="view-header">
+        <h1 id="newBenchHeading" class="display-title" tabindex="-1">Novo banco</h1>
+        <p class="lede">Marca no mapa onde está, di de que é e sube unha foto. Así outras persoas poderán atopalo e valoralo.</p>
       </header>
-
-      <!-- Benches -->
-      <main id="benchesTab" class="tabContent">
-        <div class="catalog-heading">
-          <div>
-            <h1 id="benchHeading" class="display-title" tabindex="-1">Bancos</h1>
-            <p id="benchCount" class="catalog-count"></p>
+      <div id="newBenchGate" class="hidden"></div>
+      <form id="benchForm" class="new-bench-layout" novalidate>
+        <fieldset class="step">
+          <legend class="step-title"><span class="step-number" aria-hidden="true">1</span>Onde está</legend>
+          <p class="field-hint">Preme no mapa ou arrastra o marcador ata o sitio exacto do banco.</p>
+          <div id="benchPicker" class="picker-map"></div>
+          <div class="coord-row">
+            <label class="field"><span class="field-label">Latitude</span>
+              <input id="benchLat" name="lat" class="input tabular" inputmode="decimal" autocomplete="off" placeholder="42.8805" aria-describedby="cordsError">
+            </label>
+            <label class="field"><span class="field-label">Lonxitude</span>
+              <input id="benchLon" name="lon" class="input tabular" inputmode="decimal" autocomplete="off" placeholder="-8.5460" aria-describedby="cordsError">
+            </label>
+            <button type="button" id="useMyLocation" class="button button-quiet"><svg data-icon="locate"></svg>Usar a miña localización</button>
           </div>
-          <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer select-none">
-            <input id="onlyLikedFilter" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-900">
-            <span>Só as que me gustan</span>
+          <p id="cordsError" class="field-error" data-error-for="cords"></p>
+        </fieldset>
+
+        <div>
+          <fieldset class="step">
+            <legend class="step-title"><span class="step-number" aria-hidden="true">2</span>De que é</legend>
+            <div class="choice-chips" id="benchTypeChips" role="group" aria-label="Tipos habituais">
+              <button type="button" class="choice-chip" data-type="Wooden" aria-pressed="false">Madeira</button>
+              <button type="button" class="choice-chip" data-type="Stone" aria-pressed="false">Pedra</button>
+              <button type="button" class="choice-chip" data-type="Metal" aria-pressed="false">Metal</button>
+              <button type="button" class="choice-chip" data-type="Concrete" aria-pressed="false">Formigón</button>
+            </div>
+            <label class="field">
+              <span class="field-label">Tipo de banco</span>
+              <input id="benchType" name="type" class="input" maxlength="50" placeholder="Outro: granito, plástico reciclado…" aria-describedby="typeError">
+            </label>
+            <p id="typeError" class="field-error" data-error-for="type"></p>
+          </fieldset>
+
+          <fieldset class="step">
+            <legend class="step-title"><span class="step-number" aria-hidden="true">3</span>Foto</legend>
+            <label id="benchDropzone" class="dropzone">
+              <input id="benchPhoto" name="photo" type="file" accept="image/jpeg,image/png" aria-describedby="photoHint photoError">
+              <svg data-icon="camera"></svg>
+              <span><strong>Escolle unha foto</strong> ou arrástraa aquí</span>
+              <span id="photoHint" class="field-hint">JPG ou PNG, ata 2 MB e 4096 × 4096 píxeles.</span>
+              <img id="benchPhotoPreview" class="hidden" alt="Vista previa da foto escollida">
+            </label>
+            <p id="photoError" class="field-error" data-error-for="photo"></p>
+          </fieldset>
+
+          <p id="benchFormMsg" role="status" class="status-line form-message mt-6"></p>
+          <div class="form-actions">
+            <a href="#/" class="button button-quiet">Cancelar</a>
+            <button type="submit" class="button button-primary">Publicar banco</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Favoritos -->
+    <section id="favoritesView" class="view hidden" data-view="favorites" aria-labelledby="favoritesHeading">
+      <header class="view-header">
+        <h1 id="favoritesHeading" class="display-title" tabindex="-1">Favoritos</h1>
+        <p class="lede">Os bancos que gardaches para volver.</p>
+      </header>
+      <div id="favoriteStatus" role="status"></div>
+      <div id="favoriteGrid" class="bench-grid"></div>
+    </section>
+
+    <!-- Listas -->
+    <section id="listsView" class="view hidden" data-view="lists" aria-labelledby="listsHeading">
+      <header class="view-header view-header-row">
+        <div>
+          <h1 id="listsHeading" class="display-title" tabindex="-1">Listas</h1>
+          <p class="lede">Rutas, recunchos e bancos con vistas, xuntados por quen os coñece.</p>
+        </div>
+        <button type="button" id="newListBtn" class="button button-primary"><svg data-icon="plus"></svg>Nova lista</button>
+      </header>
+      <form id="listSearch" class="toolbar mb-8" role="search" aria-label="Buscar listas">
+        <div class="search-field">
+          <svg data-icon="search"></svg>
+          <label for="listQuery" class="sr-only">Buscar listas polo nome</label>
+          <input id="listQuery" class="input" type="search" maxlength="100" placeholder="Nome da lista">
+          <button type="submit" class="button button-primary">Buscar</button>
+        </div>
+        <label class="field">
+          <span class="field-label">Ordenar por</span>
+          <select id="listSort" class="select">
+            <option value="recent">Máis recentes</option>
+            <option value="saved">Máis gardadas</option>
+          </select>
+        </label>
+      </form>
+      <section class="mb-12" aria-labelledby="myListsHeading">
+        <h2 id="myListsHeading" tabindex="-1" class="section-title mb-4">As miñas listas</h2>
+        <p id="myListsStatus" role="status" class="status-line mb-3"></p>
+        <div id="myLists" class="list-grid"></div>
+        <nav id="myListsPages" aria-label="Páxinas das miñas listas" class="pager hidden">
+          <button type="button" class="button button-quiet" data-prev>Anterior</button>
+          <span data-page></span>
+          <button type="button" class="button button-quiet" data-next>Seguinte</button>
+        </nav>
+      </section>
+      <section aria-labelledby="publicListsHeading">
+        <h2 id="publicListsHeading" tabindex="-1" class="section-title mb-4">Listas públicas</h2>
+        <p id="publicListsStatus" role="status" class="status-line mb-3"></p>
+        <div id="publicLists" class="list-grid"></div>
+        <nav id="publicListsPages" aria-label="Páxinas das listas públicas" class="pager hidden">
+          <button type="button" class="button button-quiet" data-prev>Anterior</button>
+          <span data-page></span>
+          <button type="button" class="button button-quiet" data-next>Seguinte</button>
+        </nav>
+      </section>
+    </section>
+
+    <!-- Personas -->
+    <section id="peopleView" class="view hidden" data-view="people" aria-labelledby="peopleHeading">
+      <header class="view-header">
+        <h1 id="peopleHeading" class="display-title" tabindex="-1">Persoas</h1>
+        <p class="lede">Mira que bancos valora cada quen e que listas comparte.</p>
+      </header>
+      <form id="peopleSearch" class="toolbar" role="search" aria-label="Buscar persoas">
+        <div class="search-field">
+          <svg data-icon="search"></svg>
+          <label for="peopleQuery" class="sr-only">Buscar por usuario, nome, apelidos ou alcume</label>
+          <input id="peopleQuery" class="input" type="search" maxlength="100" placeholder="Nome, alcume ou usuario">
+          <button type="submit" class="button button-primary">Buscar</button>
+        </div>
+      </form>
+      <div id="peopleStatus" role="status" class="mt-6"></div>
+      <div id="peopleResults" class="people-grid"></div>
+      <nav id="peoplePages" aria-label="Páxinas de persoas" class="pager hidden">
+        <button type="button" id="peoplePrev" class="button button-quiet">Anterior</button>
+        <span id="peoplePageNumber"></span>
+        <button type="button" id="peopleNext" class="button button-quiet">Seguinte</button>
+      </nav>
+    </section>
+
+    <!-- Mi perfil -->
+    <section id="profileView" class="view hidden" data-view="profile" aria-labelledby="profileHeading">
+      <h1 id="profileHeading" class="sr-only" tabindex="-1">O meu perfil</h1>
+      <div id="profileGate" class="hidden"></div>
+      <div id="profileContent">
+        <header class="profile-hero">
+          <div id="myProfileAvatar" class="avatar avatar-lg"></div>
+          <div class="profile-hero-name">
+            <h2 id="myProfileName">Perfil</h2>
+            <p id="myProfileHandle"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="linkGoogle" class="button button-quiet hidden">Vincular Google</button>
+            <button type="button" id="previewProfile" class="button button-quiet">Ver o perfil público</button>
+            <button type="button" id="profileLogout" class="button button-quiet">Saír da conta</button>
+          </div>
+        </header>
+        <div class="profile-body">
+          <form id="profileForm" class="panel">
+            <h3 class="panel-title">Os teus datos</h3>
+            <div class="form-grid">
+              <label class="field"><span class="field-label">Nome</span><input id="pName" name="name" class="input" autocomplete="given-name"></label>
+              <label class="field"><span class="field-label">Apelidos</span><input id="pLast" name="lastName" class="input" autocomplete="family-name"></label>
+              <label class="field"><span class="field-label">Alcume</span><input id="pNick" name="nickname" class="input" autocomplete="nickname"></label>
+              <label class="field"><span class="field-label">Onde vives</span><input id="pLocation" name="location" class="input"></label>
+              <label class="field span-2"><span class="field-label">Sobre min</span>
+                <textarea id="pDescription" name="description" maxlength="500" rows="3" class="textarea" placeholder="Que bancos che gustan? Onde paseas?"></textarea>
+              </label>
+              <label class="field"><span class="field-label">Contrasinal actual</span>
+                <input id="pCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="100" class="input" aria-describedby="profilePasswordHelp">
+              </label>
+              <label class="field"><span class="field-label">Novo contrasinal</span>
+                <input id="pPassword" name="password" type="password" autocomplete="new-password" maxlength="100" class="input" aria-describedby="profilePasswordHelp">
+              </label>
+              <p id="profilePasswordHelp" class="field-hint span-2">Só se queres cambialo: mínimo 8 caracteres, unha maiúscula e un número, e indica tamén o actual.</p>
+            </div>
+            <div class="mt-6 flex flex-wrap items-center gap-4">
+              <button type="submit" class="button button-primary">Gardar cambios</button>
+              <p id="profileMsg" role="status" class="status-line form-message"></p>
+            </div>
+          </form>
+          <div class="panel">
+            <h3 class="panel-title">Foto de perfil</h3>
+            <label class="button button-quiet file-button">
+              <svg data-icon="camera"></svg>Escoller unha foto
+              <input id="avatarFile" type="file" accept="image/jpeg,image/png" aria-describedby="avatarHelp">
+            </label>
+            <p id="avatarHelp" class="field-hint mt-3">JPG ou PNG, ata 2 MB e 2048 × 2048 píxeles.</p>
+            <button type="button" id="removeAvatar" class="button-link is-danger mt-3 hidden">Quitar a foto</button>
+            <p id="avatarStatus" role="status" class="status-line form-message mt-2"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Acceso y registro -->
+    <section id="loginView" class="view hidden" data-view="login" aria-labelledby="authTitle">
+      <div class="auth-layout">
+        <div class="auth-content">
+          <div class="auth-form">
+            <h1 id="authTitle" class="display-title" tabindex="-1">Entra na túa conta</h1>
+            <div id="authSwitch" class="auth-switch">
+              <button type="button" id="tabLogin" aria-pressed="true" aria-controls="loginForm">Entrar</button>
+              <button type="button" id="tabRegister" aria-pressed="false" aria-controls="registerForm">Crear conta</button>
+            </div>
+
+            <form id="loginForm">
+              <label class="field"><span class="field-label">Usuario</span>
+                <input id="username" name="userID" class="input" autocomplete="username" required>
+              </label>
+              <label class="field"><span class="field-label">Contrasinal</span>
+                <input id="password" type="password" class="input" autocomplete="current-password" required>
+              </label>
+              <button type="submit" class="button button-primary button-block">Entrar</button>
+            </form>
+
+            <form id="registerForm" class="hidden">
+              <label class="field"><span class="field-label">Usuario</span>
+                <input id="rUsername" name="userID" class="input" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]+"
+                       data-pattern-message="Usa só letras sen til, números, punto, guión ou guión baixo." aria-describedby="rUsernameHint" required>
+                <span id="rUsernameHint" class="field-hint">De 3 a 30 caracteres: letras, números, «.», «_» ou «-».</span>
+              </label>
+              <label class="field"><span class="field-label">Nome</span>
+                <input id="rName" name="name" class="input" autocomplete="given-name" maxlength="60" required>
+              </label>
+              <label class="field"><span class="field-label">Contrasinal</span>
+                <input id="rPassword" name="password" type="password" class="input" autocomplete="new-password" maxlength="100" aria-describedby="rPasswordHint" required>
+                <span id="rPasswordHint" class="field-hint">Mínimo 8 caracteres, unha maiúscula e un número.</span>
+              </label>
+              <button type="submit" class="button button-primary button-block">Crear conta</button>
+            </form>
+
+            <div id="googleSignInBlock" class="hidden">
+              <p class="divider">ou</p>
+              <a id="googleSignIn" href="/oauth2/authorization/google" class="button button-quiet button-block mt-4">Continuar con Google</a>
+            </div>
+            <form id="googleSignup" class="hidden">
+              <label class="field"><span class="field-label">Escolle un nome de usuario</span>
+                <input id="googleUsername" name="userID" class="input" autocomplete="username" minlength="3" maxlength="30"
+                       pattern="[A-Za-z0-9._\-]+" aria-describedby="googleUsernameHint" required>
+                <span id="googleUsernameHint" class="field-hint">De 3 a 30 caracteres: letras, números, «.», «_» ou «-».</span>
+              </label>
+              <button type="submit" class="button button-primary button-block">Crear conta</button>
+              <a href="/" class="button button-quiet button-block">Cancelar</a>
+            </form>
+
+            <p id="loginMsg" role="status" class="status-line form-message"></p>
+          </div>
+        </div>
+        <div class="auth-brand">
+          <p class="auth-quote">Cada banco ten algo que contar.</p>
+          <p>Valora os bancos onde te sentas, garda os teus favoritos e fai listas para compartir paseos.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <span>BenchMarks, bancos públicos valorados pola xente.</span>
+      <span>Enxeñaría de Servizos, USC</span>
+    </div>
+  </footer>
+
+  <!-- Diálogos -->
+  <dialog id="benchListDialog" class="sheet" aria-labelledby="benchListDialogTitle">
+    <form id="benchListForm">
+      <header class="sheet-header">
+        <h2 id="benchListDialogTitle"></h2>
+      </header>
+      <div class="sheet-body">
+        <label id="existingListField" class="field">
+          <span class="field-label">Lista</span>
+          <select id="existingList" class="select"></select>
+        </label>
+        <div id="listDetailsFields" class="grid gap-4">
+          <label class="field">
+            <span class="field-label">Nome da lista</span>
+            <input id="benchListName" name="name" maxlength="100" class="input" required>
           </label>
-          <label class="sort-control">
-            Ordenar por
-            <select id="benchSort">
-              <option value="-likes,-benchID">Máis populares</option>
-              <option value="-benchID">Máis recentes</option>
-              <option value="-reviews">Máis valoracións</option>
+          <label class="field">
+            <span class="field-label">Quen a pode ver</span>
+            <select id="benchListVisibility" class="select">
+              <option value="private">Só ti e quen colabore</option>
+              <option value="public">Calquera persoa</option>
             </select>
           </label>
         </div>
-        <form id="benchSearch" role="search" aria-label="Buscar bancos" class="flex flex-wrap gap-2 mb-4">
-          <label for="benchQuery" class="sr-only">Buscar bancos por tipo ou coordenadas</label>
-          <input id="benchQuery" type="search" maxlength="100" placeholder="Tipo ou coordenadas"
-                 class="min-w-[12rem] flex-1 rounded-xl border border-slate-300 px-4 py-2.5">
-          <button type="submit" class="primary-button">Buscar</button>
-        </form>
-        <button type="button" id="openAddBenchBtn" class="primary-button mb-4">Engadir banco</button>
-        <p id="benchStatus" role="status" class="status-line mb-4 text-sm text-slate-600"></p>
-        <div id="benchGrid" class="bench-grid"></div>
-        <nav id="benchPages" aria-label="Páxinas de bancos" class="mt-4 hidden items-center justify-between gap-3">
-          <button type="button" id="benchPrev" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
-          <span id="benchPageNumber" class="text-sm text-slate-600"></span>
-          <button type="button" id="benchNext" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>
-        </nav>
-      </main>
-      <!-- Favorites Tab -->
-      <div id="favoritesTab" class="tabContent hidden space-y-4">
-        <div class="catalog-heading"><h1 class="display-title">Favoritos</h1></div>
-        <p id="favoriteStatus" role="status" class="status-line text-sm text-slate-600"></p>
-        <div id="favoriteGrid" class="bench-grid"></div>
-      </div>
-
-      <div id="listsTab" class="tabContent hidden space-y-4">
-        <div class="catalog-heading">
-          <h1 class="display-title">Listas</h1>
-          <div class="flex flex-wrap items-center gap-3">
-            <label class="sort-control">
-              Ordenar por
-              <select id="listSort">
-                <option value="recent">Máis recentes</option>
-                <option value="saved">Máis gardadas</option>
-              </select>
-            </label>
-            <button type="button" id="newListBtn" class="primary-button">Nova lista</button>
-          </div>
+        <p id="benchListDialogError" role="alert" class="status-line form-message"></p>
+        <div class="sheet-actions">
+          <button type="button" id="closeBenchListDialog" class="button button-quiet">Cancelar</button>
+          <button type="submit" class="button button-primary">Gardar</button>
         </div>
-        <form id="listSearch" role="search" aria-label="Buscar listas" class="flex flex-wrap gap-2">
-          <label for="listQuery" class="sr-only">Buscar listas por nome</label>
-          <input id="listQuery" type="search" maxlength="100" placeholder="Nome da lista"
-                 class="min-w-[12rem] flex-1 rounded-xl border border-slate-300 px-4 py-2.5">
-          <button type="submit" class="primary-button">Buscar</button>
-        </form>
-        <section class="site-panel">
-          <h2 id="myListsHeading" tabindex="-1" class="font-semibold mb-4">As miñas listas</h2>
-          <p id="myListsStatus" role="status" class="status-line text-sm"></p>
-          <div id="myLists" class="grid md:grid-cols-2 gap-3"></div>
-          <nav id="myListsPages" aria-label="Páxinas das miñas listas" class="mt-4 hidden items-center justify-between gap-3">
-            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-prev>Anterior</button>
-            <span class="text-sm text-slate-600" data-page></span>
-            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-next>Seguinte</button>
-          </nav>
-        </section>
-        <section class="site-panel">
-          <h2 id="publicListsHeading" tabindex="-1" class="font-semibold mb-4">Listas públicas</h2>
-          <p id="publicListsStatus" role="status" class="status-line text-sm"></p>
-          <div id="publicLists" class="grid md:grid-cols-2 gap-3"></div>
-          <nav id="publicListsPages" aria-label="Páxinas das listas públicas" class="mt-4 hidden items-center justify-between gap-3">
-            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-prev>Anterior</button>
-            <span class="text-sm text-slate-600" data-page></span>
-            <button type="button" class="rounded-lg border px-3 py-1.5 disabled:opacity-40" data-next>Seguinte</button>
-          </nav>
-        </section>
       </div>
+    </form>
+  </dialog>
 
-      <dialog id="benchListDialog" aria-labelledby="benchListDialogTitle" class="m-auto w-[min(90vw,28rem)] rounded-2xl shadow-2xl p-5 backdrop:bg-black/50">
-        <h2 id="benchListDialogTitle" class="text-lg font-semibold mb-4"></h2>
-        <form id="benchListForm" class="grid gap-3">
-          <label id="existingListField" class="grid gap-1">
-            <span>Lista</span>
-            <select id="existingList" class="border rounded px-3 py-2"></select>
-          </label>
-          <div id="listDetailsFields" class="grid gap-3">
-            <label class="grid gap-1">
-              <span>Nome da lista</span>
-              <input id="benchListName" name="name" maxlength="100" class="border rounded px-3 py-2" required>
-            </label>
-            <label class="grid gap-1">
-              <span>Visibilidade</span>
-              <select id="benchListVisibility" class="border rounded px-3 py-2">
-                <option value="private">Privada</option>
-                <option value="public">Pública</option>
-              </select>
-            </label>
-          </div>
-          <p id="benchListDialogError" role="alert" class="text-sm text-red-700"></p>
-          <div class="flex justify-end gap-2">
-            <button type="button" id="closeBenchListDialog" class="bg-slate-100 px-3 py-2 rounded">Cancelar</button>
-            <button type="submit" class="primary-button">Gardar</button>
-          </div>
-        </form>
-      </dialog>
+  <dialog id="publicProfileDialog" class="sheet sheet-wide" aria-labelledby="publicProfileTitle">
+    <header class="sheet-header">
+      <h2 id="publicProfileTitle">Perfil</h2>
+      <button type="button" id="closePublicProfile" class="icon-button" aria-label="Pechar o perfil"><svg data-icon="close"></svg></button>
+    </header>
+    <div id="publicProfileBody" class="sheet-body gap-6"></div>
+  </dialog>
 
-      <section id="peopleTab" class="tabContent hidden space-y-4">
-        <div class="catalog-heading"><h1 class="display-title">Usuarios</h1></div>
-        <div class="site-panel">
-          <form id="peopleSearch" role="search" aria-label="Buscar usuarios" class="flex flex-wrap gap-2">
-            <label for="peopleQuery" class="sr-only">Buscar por usuario, nome, apelidos ou alcume</label>
-            <input id="peopleQuery" type="search" maxlength="100" placeholder="Nome, alcume ou usuario"
-                   class="min-w-[12rem] flex-1 rounded-xl border border-slate-300 px-4 py-2.5">
-            <button class="primary-button">Buscar</button>
-          </form>
-          <p id="peopleStatus" role="status" class="mt-4 text-sm text-slate-600"></p>
-          <div id="peopleResults" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
-          <nav id="peoplePages" aria-label="Páxinas de usuarios" class="mt-4 hidden items-center justify-between gap-3">
-            <button type="button" id="peoplePrev" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Anterior</button>
-            <span id="peoplePageNumber" class="text-sm text-slate-600"></span>
-            <button type="button" id="peopleNext" class="rounded-lg border px-3 py-1.5 disabled:opacity-40">Seguinte</button>
-          </nav>
-        </div>
-      </section>
-
-      <section id="profileTab" class="tabContent hidden">
-        <div class="catalog-heading"><h1 class="display-title">Perfil</h1></div>
-        <div class="profile-panel">
-          <header class="profile-header flex flex-wrap items-center gap-5 p-6 text-white sm:p-8">
-            <div id="myProfileAvatar" class="h-24 w-24 shrink-0 rounded-full bg-white/10 ring-4 ring-white/20"></div>
-            <div class="min-w-0 flex-1">
-              <h2 id="myProfileName" class="break-words text-2xl font-semibold sm:text-3xl">Perfil</h2>
-              <p id="myProfileHandle" class="break-words text-sm"></p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" id="linkGoogle" class="hidden rounded-xl border border-white/40 px-4 py-2 text-sm font-medium hover:bg-white/10">Vincular Google</button>
-              <button type="button" id="previewProfile" class="rounded-xl border border-white/40 px-4 py-2 text-sm font-medium hover:bg-white/10">Ver o meu perfil</button>
-            </div>
-          </header>
-          <div class="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_16rem]">
-            <form id="profileForm" class="space-y-4">
-              <h3 class="text-lg font-semibold">Editar perfil</h3>
-              <div class="grid gap-4 sm:grid-cols-2">
-                <label class="grid gap-1 text-sm font-medium">Nome<input id="pName" name="name" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium">Apelidos<input id="pLast" name="lastName" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium">Alcume<input id="pNick" name="nickname" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium">Localización<input id="pLocation" name="location" class="rounded-lg border px-3 py-2"></label>
-                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Sobre min
-                  <textarea id="pDescription" name="description" maxlength="500" rows="3" class="rounded-lg border px-3 py-2" placeholder="Conta algo sobre ti"></textarea>
-                </label>
-                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Contrasinal actual (só para cambialo)
-                  <input id="pCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="100" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
-                </label>
-                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Novo contrasinal (opcional)
-                  <input id="pPassword" name="password" type="password" autocomplete="new-password" maxlength="100" class="rounded-lg border px-3 py-2" aria-describedby="profilePasswordHelp">
-                  <span id="profilePasswordHelp" class="text-xs font-normal text-slate-500">Mínimo 8 caracteres, unha maiúscula e un número. Para cambialo, indica tamén o contrasinal actual.</span>
-                </label>
-              </div>
-              <button type="submit" class="primary-button">Gardar cambios</button>
-              <p id="profileMsg" role="status" class="status-line text-sm"></p>
-            </form>
-            <div class="self-start rounded-xl bg-slate-50 p-4">
-              <h3 class="font-semibold">Foto de perfil</h3>
-              <p id="avatarHelp" class="mt-1 text-sm text-slate-600">JPG ou PNG, ata 2 MB e 2048 × 2048 píxeles.</p>
-              <label class="mt-3 block text-sm font-medium">Escolle unha foto
-                <input id="avatarFile" type="file" accept="image/jpeg,image/png" aria-describedby="avatarHelp"
-                       class="mt-1 block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-2 file:text-emerald-950">
-              </label>
-              <button type="button" id="removeAvatar" class="mt-3 hidden text-sm font-medium text-red-700 hover:underline">Quitar foto</button>
-              <p id="avatarStatus" role="status" class="status-line mt-2 text-sm"></p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <dialog id="publicProfileDialog" aria-labelledby="publicProfileTitle"
-              class="m-auto max-h-[88vh] w-[min(94vw,48rem)] overflow-y-auto rounded-2xl shadow-2xl backdrop:bg-slate-950/60">
-        <header class="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-3">
-          <h2 id="publicProfileTitle" class="font-semibold text-slate-900">Perfil</h2>
-          <button type="button" id="closePublicProfile" class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200">Pechar</button>
-        </header>
-        <div id="publicProfileBody" class="space-y-5 p-5"></div>
-      </dialog>
-      <button id="scrollTopBtn" type="button" aria-label="Subir arriba" title="Subir arriba"
-              style="display:none; position:fixed; bottom:24px; right:24px; width:44px; height:44px; z-index:9999; border-radius:9999px; background-color:#022c22; color:#ffffff; border:none; box-shadow:0 4px 12px rgba(0,0,0,0.25); cursor:pointer; align-items:center; justify-content:center; font-size:20px; font-weight:bold;">
-        ↑
-      </button>
-      <div id="msg" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-    </section>
-
-    <!-- Modal de valoracións dun banco -->
-    <dialog id="reviewsModal" aria-labelledby="reviewsModalTitle" class="m-auto w-[min(94vw,42rem)] overflow-hidden rounded-lg shadow-2xl backdrop:bg-slate-950/60">
-      <div class="bg-white max-h-[85vh] flex flex-col">
-        <header class="flex items-center justify-between p-4 border-b">
-          <h3 id="reviewsModalTitle" class="font-semibold text-lg"></h3>
-          <button id="closeReviewsModal" type="button" aria-label="Pechar valoracións" class="quiet-button" autofocus>Pechar</button>
-        </header>
-        <div class="p-4 border-b bg-slate-50">
-          <form id="reviewForm" class="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <label class="grid gap-1 text-sm font-medium">Nota (0–10)
-              <input id="reviewMark" name="mark" type="number" min="0" max="10" step="1" inputmode="numeric" class="border rounded px-3 py-2 font-normal" required>
-            </label>
-            <label class="grid gap-1 text-sm font-medium md:col-span-2">Comentario (opcional)
-              <input id="reviewNote" name="note" maxlength="2000" class="border rounded px-3 py-2 font-normal">
-            </label>
-            <button type="submit" class="primary-button md:col-span-3">Publicar valoración</button>
-            <p id="reviewMsg" role="status" class="status-line text-sm md:col-span-3"></p>
-          </form>
-        </div>
-        <div id="reviewsModalBody" class="p-4 overflow-y-auto space-y-3"></div>
+  <dialog id="confirmDialog" class="sheet" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <form method="dialog" class="sheet-body">
+      <h2 id="confirmTitle" class="section-title">Seguro?</h2>
+      <p id="confirmText"></p>
+      <div class="sheet-actions">
+        <button value="cancel" class="button button-quiet" autofocus>Cancelar</button>
+        <button id="confirmOk" value="ok" class="button button-danger">Borrar</button>
       </div>
-    </dialog>
-    <!-- Modal para crear un novo banco -->
-    <dialog id="addBenchModal" aria-labelledby="addBenchModalTitle" style="max-height: 90vh; overflow-y: auto;" class="m-auto w-[min(94vw,32rem)] rounded-2xl shadow-2xl backdrop:bg-slate-950/60">
-      <div class="bg-white p-5 space-y-4">
-        <header class="flex items-center justify-between border-b pb-3">
-          <h2 id="addBenchModalTitle" class="text-lg font-semibold">Engadir banco</h2>
-        </header>
-        <form id="benchForm" class="grid gap-3">
-          <label class="grid gap-1 text-sm text-slate-600">
-            <span>Coordenadas (latitude, lonxitude)</span>
-            <input id="benchCords" name="cords" class="border rounded px-3 py-2" placeholder="42.8805, -8.5460" inputmode="decimal" autocomplete="off" required>
-          </label>
-          <label class="grid gap-1 text-sm text-slate-600">
-            <span>Tipo de banco</span>
-            <input id="benchType" name="type" class="border rounded px-3 py-2" placeholder="Madeira, pedra, metal…" maxlength="50" required>
-          </label>
-          <label class="grid gap-1 text-sm text-slate-600">
-            <span>Foto obrigatoria (JPG ou PNG ata 2 MB)</span>
-            <input id="benchPhoto" type="file" accept="image/jpeg,image/png" class="border rounded px-3 py-1.5 bg-slate-50" required>
-          </label>
-          <img id="benchPhotoPreview" style="max-height: 140px; width: auto;" class="hidden object-cover rounded border" alt="Previsualización da foto">
-          <p id="benchFormMsg" role="status" class="status-line text-sm"></p>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" id="cancelAddBenchBtn" class="quiet-button">Cancelar</button>
-            <button type="submit" class="primary-button">Engadir</button>
-          </div>
-        </form>
+    </form>
+  </dialog>
+
+  <dialog id="loginPrompt" class="sheet" aria-labelledby="loginPromptTitle" aria-describedby="loginPromptText">
+    <form method="dialog" class="sheet-body">
+      <h2 id="loginPromptTitle" class="section-title">Inicia sesión</h2>
+      <p id="loginPromptText" class="muted">Coa túa conta podes valorar bancos, gardalos en favoritos e facer listas.</p>
+      <div class="sheet-actions">
+        <button value="cancel" class="button button-quiet">Agora non</button>
+        <button value="register" class="button button-quiet">Crear conta</button>
+        <button value="login" class="button button-primary" autofocus>Entrar</button>
       </div>
-    </dialog>
-    <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText" class="m-auto w-[min(90vw,28rem)] rounded-2xl shadow-2xl p-5 backdrop:bg-black/50">
-      <form method="dialog" class="grid gap-4">
-        <h2 id="confirmTitle" class="text-lg font-semibold">Confirmar</h2>
-        <p id="confirmText" class="text-sm text-slate-700"></p>
-        <div class="flex justify-end gap-2">
-          <button value="cancel" class="quiet-button" autofocus>Cancelar</button>
-          <button id="confirmOk" value="ok" class="primary-button danger-button">Borrar</button>
-        </div>
-      </form>
-    </dialog>
-  </div>
-
-<script>
-const API = '';
-const MSG_OFFLINE = 'Non se pode conectar co servidor. Comproba a conexión e téntao de novo.';
-const MSG_EXPIRED = 'A sesión caducou, volve entrar.';
-const MSG_SERVER = 'Produciuse un erro no servidor. Téntao de novo nuns minutos.';
-const MSG_UNEXPECTED = 'Produciuse un erro inesperado. Téntao de novo.';
-const STATUS_MESSAGES = {
-  400: 'Revisa os datos introducidos.',
-  401: MSG_EXPIRED,
-  403: 'Non tes permiso para facer isto.',
-  404: 'Non se atopou o que buscabas. Pode que xa non exista.',
-  405: 'Esta acción non está dispoñible.',
-  409: 'A acción choca cos datos actuais.',
-  413: 'O ficheiro é demasiado grande.',
-  415: 'Formato non admitido. Usa unha imaxe JPG ou PNG.',
-  429: 'Demasiadas peticións seguidas. Agarda un momento.'
-};
-
-// Erro cunha mensaxe que se pode amosar tal cal á persoa usuaria.
-class AppError extends Error {
-  constructor(message, status = 0, errors = null){
-    super(message);
-    this.name = 'AppError';
-    this.status = status;
-    this.errors = errors;
-  }
-}
-
-function token(){ return localStorage.getItem('token'); }
-function setToken(value){ localStorage.setItem('token', String(value).replace(/^Bearer\s+/i, '')); }
-function clearToken(){ localStorage.removeItem('token'); }
-function jwtPayload(){
-  try{
-    const part=token().split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-    return JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
-  }catch(e){ return {}; }
-}
-function currentUserID(){ return jwtPayload().sub || ''; }
-function currentRoles(){
-  const roles=jwtPayload().roles;
-  return Array.isArray(roles) ? roles.map(r=>String(r).toUpperCase()) : [];
-}
-function isAdmin(){
-  return currentRoles().some(r=>r==='ADMIN' || r==='ROLE_ADMIN');
-}
-// Número da sesión actual: permite descartar respostas que chegan despois de pechar sesión
-// (o token non serve para isto porque cambia cada vez que se renova).
-let sessionEpoch = 0;
-function currentSession(){ return sessionEpoch; }
-function tokenExpired(){
-  const exp = jwtPayload().exp;
-  return typeof exp === 'number' && exp * 1000 <= Date.now() + 10000;
-}
-
-// Validación de contrasinal: mínimo 8 caracteres, unha maiúscula e un número
-function validatePassword(pw){
-  const errors=[];
-  if(pw.length<8) errors.push('mínimo 8 caracteres');
-  if(!/[A-Z]/.test(pw)) errors.push('polo menos unha maiúscula');
-  if(!/[0-9]/.test(pw)) errors.push('polo menos un número');
-  if(pw.length>100) errors.push('como máximo 100 caracteres');
-  return errors.length ? 'O contrasinal debe ter: '+errors.join(', ')+'.' : '';
-}
-
-// --- Comunicación coa API ---
-
-// Converte unha resposta de erro (ProblemDetail) nun AppError sen amosar nunca o corpo en bruto.
-async function problemFrom(response){
-  let body = null;
-  if ((response.headers.get('content-type') || '').includes('json')) {
-    try { body = await response.json(); } catch { body = null; }
-  }
-  const detail = body && typeof body.detail === 'string' ? body.detail.trim() : '';
-  const errors = body && body.errors && typeof body.errors === 'object' ? body.errors : null;
-  const message = response.status >= 500 ? MSG_SERVER
-    : detail && detail.length <= 300 ? detail
-    : STATUS_MESSAGES[response.status] || 'Non se puido completar a operación.';
-  return new AppError(message, response.status, errors);
-}
-
-function errorText(error){
-  if (!(error instanceof AppError)) {
-    console.error(error);
-    return MSG_UNEXPECTED;
-  }
-  const fields = error.errors ? Object.values(error.errors).filter(text => typeof text === 'string' && text && !error.message.includes(text)) : [];
-  return [error.message, ...fields].join(' ');
-}
-
-// Renova o JWT coa cookie HttpOnly. Se varias peticións caducan á vez, comparten a mesma renovación.
-let refreshing = null;
-function refreshSession(){
-  refreshing ??= fetch(API + '/auth/refresh', {method:'POST'})
-    .then(response => {
-      const header = response.ok && response.headers.get('Authorization');
-      if (!header) return false;
-      setToken(header);
-      return true;
-    })
-    .catch(() => false)
-    .finally(() => { refreshing = null; });
-  return refreshing;
-}
-
-function sessionExpired(){
-  clearToken();
-  showLogin(MSG_EXPIRED);
-}
-
-// Fai a petición e devolve a Response. Lanza AppError cunha mensaxe en galego se algo falla.
-// Opcións extra: auth:false non envía o token nin renova a sesión; retry:false non reintenta.
-async function apiFetch(path, options = {}){
-  const {auth = true, retry = true, headers = {}, ...init} = options;
-  if (auth && retry && token() && tokenExpired() && !(await refreshSession())) {
-    sessionExpired();
-    throw new AppError(MSG_EXPIRED, 401);
-  }
-  const sent = auth ? token() : null;
-  const finalHeaders = {...headers};
-  if (init.body != null && !(init.body instanceof FormData) && !finalHeaders['Content-Type']) finalHeaders['Content-Type'] = 'application/json';
-  if (sent) finalHeaders.Authorization = 'Bearer ' + sent;
-  let response;
-  try {
-    response = await fetch(API + path, {...init, headers: finalHeaders});
-  } catch {
-    throw new AppError(MSG_OFFLINE);
-  }
-  if (response.status === 401 && sent) {
-    const renewed = (token() && token() !== sent) || (retry && await refreshSession());
-    if (retry && renewed) return apiFetch(path, {...options, retry: false});
-    if (token() === sent) sessionExpired();
-    throw new AppError(MSG_EXPIRED, 401);
-  }
-  if (!response.ok) throw await problemFrom(response);
-  return response;
-}
-
-async function api(path, options){
-  const response = await apiFetch(path, options);
-  const text = await response.text();
-  if (!text) return null;
-  return (response.headers.get('content-type') || '').includes('json') ? JSON.parse(text) : text;
-}
-
-// As fotos e os avatares requiren JWT, pero as etiquetas <img> non poden enviar
-// a cabeceira Authorization: descárganse coa API e amósanse desde un blob local.
-async function protectedImageUrl(path){
-  const response = await apiFetch(path);
-  return URL.createObjectURL(await response.blob());
-}
-
-function showBlobImage(image, url){
-  image.addEventListener('load', () => URL.revokeObjectURL(url), {once:true});
-  image.addEventListener('error', () => URL.revokeObjectURL(url), {once:true});
-  image.src = url;
-}
-
-async function loadProtectedImage(image, path, fallback){
-  const session = currentSession();
-  try{
-    const url = await protectedImageUrl(path);
-    if (session !== currentSession()) {
-      URL.revokeObjectURL(url);
-      return;
-    }
-    showBlobImage(image, url);
-  }catch{
-    if (fallback && image.getAttribute('src') !== fallback) image.src = fallback;
-  }
-}
-
-// --- Mensaxes, formularios e diálogos ---
-
-let toastTimer = null;
-// Aviso flotante (región aria-live) que desaparece só.
-function msg(text, kind = 'error'){
-  const box = document.getElementById('msg');
-  clearTimeout(toastTimer);
-  box.dataset.kind = kind;
-  box.textContent = text || '';
-  if (text) toastTimer = setTimeout(() => { box.textContent = ''; }, kind === 'error' ? 6000 : 4000);
-}
-document.getElementById('msg').addEventListener('click', () => msg(''));
-
-const flashTimers = new WeakMap();
-// Mensaxe de estado dentro dun formulario ou diálogo. Os avisos de éxito bórranse sós.
-function flash(element, text, kind = 'error'){
-  clearTimeout(flashTimers.get(element));
-  element.textContent = text || '';
-  element.classList.toggle('text-red-700', kind === 'error');
-  element.classList.toggle('text-green-700', kind === 'success');
-  element.classList.toggle('text-slate-600', kind === 'info');
-  if (text && kind === 'success') flashTimers.set(element, setTimeout(() => { element.textContent = ''; }, 5000));
-}
-
-function setBusy(button, busy){
-  if (!button) return;
-  button.disabled = busy;
-  button.setAttribute('aria-busy', String(busy));
-}
-
-// Mensaxes de validación do navegador en galego.
-function validityMessage(field){
-  const v = field.validity;
-  if (v.valueMissing) return field.type === 'file' ? 'Escolle un ficheiro.' : 'Completa este campo.';
-  if (v.badInput) return 'Introduce un número válido.';
-  if (v.rangeUnderflow) return 'O valor mínimo é ' + field.min + '.';
-  if (v.rangeOverflow) return 'O valor máximo é ' + field.max + '.';
-  if (v.stepMismatch) return 'Introduce un número enteiro.';
-  if (v.tooShort) return 'Escribe polo menos ' + field.minLength + ' caracteres.';
-  if (v.tooLong) return 'Escribe como máximo ' + field.maxLength + ' caracteres.';
-  if (v.patternMismatch) return field.dataset.patternMessage || 'O formato non é válido.';
-  if (v.typeMismatch) return 'O formato non é válido.';
-  return '';
-}
-document.addEventListener('invalid', event => {
-  const field = event.target;
-  if (field.validity.customError) return;
-  const message = validityMessage(field);
-  if (message) field.setCustomValidity(message);
-}, true);
-for (const type of ['input', 'change']) {
-  document.addEventListener(type, event => { if (event.target.setCustomValidity) event.target.setCustomValidity(''); }, true);
-}
-document.addEventListener('reset', event => {
-  for (const field of event.target.elements) if (field.setCustomValidity) field.setCustomValidity('');
-}, true);
-
-function fieldError(field, message){
-  field.setCustomValidity(message);
-  field.reportValidity();
-}
-
-// Amosa un erro da API nun formulario: os erros por campo márcanse no propio campo e lístanse no estado.
-function showFormError(form, status, error){
-  let first = null;
-  if (error instanceof AppError && error.errors) {
-    for (const [name, text] of Object.entries(error.errors)) {
-      const field = form.elements.namedItem(String(name).split('.').pop());
-      if (field && field.setCustomValidity && typeof text === 'string') {
-        field.setCustomValidity(text);
-        first ??= field;
-      }
-    }
-  }
-  flash(status, errorText(error), 'error');
-  if (first) first.reportValidity();
-}
-
-// Diálogos: pechan con Escape (nativo) e ao premer fóra; o foco volve ao elemento que os abriu.
-const dialogReturnFocus = new WeakMap();
-function openDialog(dialog){
-  if (dialog.open) return;
-  dialogReturnFocus.set(dialog, document.activeElement);
-  dialog.showModal();
-}
-document.querySelectorAll('dialog').forEach(dialog => {
-  dialog.addEventListener('click', event => {
-    if (event.target !== dialog) return;
-    const box = dialog.getBoundingClientRect();
-    const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-    if (outside) dialog.close();
-  });
-  dialog.addEventListener('close', () => {
-    const previous = dialogReturnFocus.get(dialog);
-    dialogReturnFocus.delete(dialog);
-    if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus();
-  });
-});
-
-const confirmDialog = document.getElementById('confirmDialog');
-// Confirmación propia en lugar de confirm(). Resolve true se se preme o botón de aceptar.
-function confirmAction(text, okLabel = 'Borrar'){
-  if (confirmDialog.open) return Promise.resolve(false);
-  document.getElementById('confirmText').textContent = text;
-  document.getElementById('confirmOk').textContent = okLabel;
-  confirmDialog.returnValue = '';
-  openDialog(confirmDialog);
-  return new Promise(resolve => confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'ok'), {once:true}));
-}
-
-function closeDialogs(){
-  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
-}
-
-// --- Utilidades de presentación ---
-
-function esc(value){ return String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function countLabel(count, one, many){ return count + ' ' + (count === 1 ? one : many); }
-function likesLabel(count){ return (count === 1 ? 'A 1 persoa gústalle' : 'A ' + count + ' persoas gústalles') + ' este banco'; }
-function formatDate(value){
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(value + 'T00:00:00') : null;
-  if (!date || isNaN(date)) return value || '';
-  // Sen toLocaleDateString: algúns navegadores non traen datos de galego e caen ao inglés.
-  return date.getDate() + ' de ' + MONTHS_GL[date.getMonth()] + ' de ' + date.getFullYear();
-}
-const MONTHS_GL = ['xaneiro','febreiro','marzo','abril','maio','xuño','xullo','agosto','setembro','outubro','novembro','decembro'];
-// Coordenadas "lat,lon" -> {lat, lon} ou null se non son válidas.
-function parseCords(value){
-  const match = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(value || '');
-  if (!match) return null;
-  const lat = Number(match[1]), lon = Number(match[2]);
-  return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 ? {lat, lon} : null;
-}
-function mapUrl(cords){
-  const point = parseCords(cords);
-  return point ? 'https://www.openstreetmap.org/?mlat=' + point.lat + '&mlon=' + point.lon + '#map=18/' + point.lat + '/' + point.lon : '';
-}
-
-// --- Acceso e rexistro ---
-
-const loginForm = document.getElementById('loginForm');
-const registerForm = document.getElementById('registerForm');
-const loginMsg = document.getElementById('loginMsg');
-
-async function logIn(userID, password){
-  const response = await apiFetch('/auth/login', {method:'POST', auth:false, body:JSON.stringify({userID, password})});
-  const header = response.headers.get('Authorization');
-  if (!header) throw new AppError('Non se puido iniciar sesión. Téntao de novo.');
-  setToken(header);
-  showApp();
-}
-
-loginForm.addEventListener('submit', async (e)=>{
-  e.preventDefault();
-  const button = loginForm.querySelector('[type="submit"]');
-  const password = document.getElementById('password');
-  setBusy(button, true);
-  flash(loginMsg, '');
-  try{
-    await logIn(document.getElementById('username').value.trim(), password.value);
-    loginForm.reset();
-  }catch(err){
-    flash(loginMsg, err.status === 401 ? 'Usuario ou contrasinal incorrectos.' : errorText(err), 'error');
-    password.value = '';
-    password.focus();
-  }finally{
-    setBusy(button, false);
-  }
-});
-
-// Tabs login/register
-function selectAuthForm(register){
-  loginForm.classList.toggle('hidden', register);
-  registerForm.classList.toggle('hidden', !register);
-  document.getElementById('tabLogin').setAttribute('aria-pressed', String(!register));
-  document.getElementById('tabRegister').setAttribute('aria-pressed', String(register));
-  document.getElementById('authTitle').textContent=register ? 'Crea a túa conta' : 'Accede á túa conta';
-  flash(loginMsg, '');
-}
-document.getElementById('tabLogin').addEventListener('click', ()=>selectAuthForm(false));
-document.getElementById('tabRegister').addEventListener('click', ()=>selectAuthForm(true));
-
-// Aviso en vivo do contrasinal no rexistro
-const passwordHint = document.getElementById('rPasswordHint');
-const passwordHintText = passwordHint.textContent;
-document.getElementById('rPassword').addEventListener('input', (e)=>{
-  const err = e.target.value ? validatePassword(e.target.value) : '';
-  passwordHint.textContent = e.target.value ? (err || 'Contrasinal válido ✓') : passwordHintText;
-  passwordHint.classList.toggle('text-red-700', Boolean(err));
-  passwordHint.classList.toggle('text-green-700', Boolean(e.target.value && !err));
-  passwordHint.classList.toggle('text-slate-600', !e.target.value);
-});
-registerForm.addEventListener('reset', () => {
-  passwordHint.textContent = passwordHintText;
-  passwordHint.classList.remove('text-red-700', 'text-green-700');
-  passwordHint.classList.add('text-slate-600');
-});
-
-registerForm.addEventListener('submit', async (e)=>{
-  e.preventDefault();
-  const u=document.getElementById('rUsername').value.trim();
-  const n=document.getElementById('rName').value.trim();
-  const passwordField=document.getElementById('rPassword');
-  const p=passwordField.value;
-  const pwErr=validatePassword(p);
-  if(pwErr){ fieldError(passwordField, pwErr); return; }
-  const button = registerForm.querySelector('[type="submit"]');
-  setBusy(button, true);
-  flash(loginMsg, '');
-  try{
-    await api('/auth/register',{method:'POST', auth:false, body:JSON.stringify({userID:u,name:n,password:p})});
-  }catch(err){
-    if (err.status === 409) err.errors = {userID: err.message};
-    showFormError(registerForm, loginMsg, err);
-    setBusy(button, false);
-    return;
-  }
-  try{
-    await logIn(u, p);
-    registerForm.reset();
-  }catch(err){
-    registerForm.reset();
-    selectAuthForm(false);
-    document.getElementById('username').value = u;
-    flash(loginMsg, 'Conta creada. Inicia sesión.', 'success');
-    document.getElementById('password').focus();
-  }finally{
-    setBusy(button, false);
-  }
-});
-
-document.getElementById('logoutBtn').addEventListener('click', async (event)=>{
-  const button = event.currentTarget;
-  setBusy(button, true);
-  const current = token();
-  try{
-    await apiFetch('/auth/logout',{method:'POST', auth:false, headers: current ? {Authorization:'Bearer '+current} : {}});
-  }catch(e){ /* a sesión péchase igualmente no cliente */ }
-  setBusy(button, false);
-  clearToken();
-  showLogin();
-});
-
-function showLogin(message = ''){
-  sessionEpoch++;
-  closeDialogs();
-  benchLoadVersion++;
-  currentBenchPage = 0;
-  benchTotalPages = 0;
-  benchSearchText = '';
-  displayedBenchSearchText = '';
-  updateBenchPages();
-  currentBench = null;
-  for (const id of ['benchGrid', 'favoriteGrid', 'myLists', 'publicLists', 'peopleResults', 'reviewsModalBody', 'publicProfileBody']) {
-    document.getElementById(id).replaceChildren();
-  }
-  for (const id of ['benchCount', 'benchStatus', 'favoriteStatus', 'myListsStatus', 'publicListsStatus', 'peopleStatus', 'whoami']) {
-    document.getElementById(id).textContent = '';
-  }
-  document.querySelectorAll('#appView form, #reviewsModal form').forEach(form => form.reset());
-  resetBenchPhoto();
-  msg('');
-  selectTab('benches');
-  document.getElementById('loginView').classList.remove('hidden');
-  document.getElementById('appView').classList.add('hidden');
-  document.getElementById('password').value = '';
-  document.getElementById('authSwitch').classList.remove('hidden');
-  document.getElementById('googleSignup').classList.add('hidden');
-  googleSignIn.classList.toggle('hidden', !googleEnabled);
-  selectAuthForm(false);
-  flash(loginMsg, message, 'error');
-  document.getElementById('username').focus();
-}
-function showApp(){
-  document.getElementById('loginView').classList.add('hidden');
-  document.getElementById('appView').classList.remove('hidden');
-  document.getElementById('whoami').textContent='@'+currentUserID();
-  flash(loginMsg, '');
-  loadBenches();
-}
-
-// Tabs
-function selectTab(tab){
-  document.querySelectorAll('.tabBtn').forEach(b => {
-    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
-    else b.removeAttribute('aria-current');
-  });
-  document.querySelectorAll('.tabContent').forEach(c=>c.classList.add('hidden'));
-  document.getElementById(tab+'Tab').classList.remove('hidden');
-}
-document.querySelectorAll('.tabBtn').forEach(btn=>{
-  btn.addEventListener('click', ()=>{
-    const tab=btn.dataset.tab;
-    selectTab(tab);
-    msg('');
-    if(tab==='benches') loadBenches();
-    if(tab==='favorites') loadFavorites();
-    if(tab==='lists') loadLists();
-    if(tab==='people') loadUserSearch(0, document.getElementById('peopleQuery').value.trim());
-    if(tab==='profile') loadProfile().catch(error => msg(errorText(error)));
-  });
-});
-
-// --- Bancos ---
-
-let userFavoriteIds = new Set();
-async function fetchFavoriteIds(){
-  try{
-    const favs = await api('/benches/favorites');
-    userFavoriteIds = new Set((favs || []).map(b => b.benchID));
-  }catch(e){ userFavoriteIds = new Set(); }
-}
-
-function fallbackImg(benchID){
-  const image = (benchID - 1) % 30 + 1;
-  return '/img/img' + (image === 13 ? 23 : image) + '.jpg';
-}
-function benchImagePath(b){ return b.photo && b.photo.photoID ? '/photos/'+encodeURIComponent(b.photo.photoID)+'/image' : null; }
-function loadBenchImage(image, bench){
-  const path = benchImagePath(bench);
-  if (!path) {
-    image.src = fallbackImg(bench.benchID);
-    return;
-  }
-  loadProtectedImage(image, path, fallbackImg(bench.benchID));
-}
-
-function createBenchCard(bench, likeControl, actions){
-  const card = document.createElement('article');
-  card.className = 'bench-card';
-  const url = mapUrl(bench.cords);
-  const place = url
-    ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(bench.cords)}<span class="sr-only"> (abre o mapa nunha nova lapela)</span></a>`
-    : esc(bench.cords);
-  card.innerHTML = `
-    <button type="button" class="bench-image" aria-label="Ver valoracións do banco ${esc(bench.benchID)}">
-      <img loading="lazy" decoding="async" alt="">
-    </button>
-    <div class="bench-card-body">
-      <div class="bench-card-heading">
-        <div>
-          <h2>${esc(bench.type)} <span>#${esc(bench.benchID)}</span></h2>
-          <p class="bench-location">${place}</p>
-        </div>
-        ${likeControl}
-      </div>
-      <div class="bench-actions">
-        <button type="button" class="revBtn">Valoracións</button>
-        <button type="button" class="listBtn">Engadir á lista</button>
-        ${actions}
-      </div>
-    </div>`;
-  const image = card.querySelector('.bench-image img');
-  image.alt = 'Foto do banco ' + (bench.type || '') + ' #' + bench.benchID;
-  image.addEventListener('error', () => {
-    const fallback = fallbackImg(bench.benchID);
-    if (image.getAttribute('src') !== fallback) image.src = fallback;
-  }, {once:true});
-  loadBenchImage(image, bench);
-  card.querySelector('.bench-image').addEventListener('click', ()=>openBenchReviews(bench));
-  card.querySelector('.revBtn').addEventListener('click', ()=>openBenchReviews(bench));
-  card.querySelector('.listBtn').addEventListener('click', ()=>openListDialog({benchId:bench.benchID}));
-  return card;
-}
-
-function likeBadge(likes){
-  return `<span class="bench-like"><span aria-hidden="true">♥ ${esc(likes)}</span><span class="sr-only">${esc(likesLabel(likes))}</span></span>`;
-}
-function paintLike(button, liked, likes){
-  button.setAttribute('aria-pressed', String(liked));
-  button.setAttribute('aria-label', 'Gústame. ' + likesLabel(likes));
-  button.title = liked ? 'Quitar o gústame' : 'Gústame';
-  button.textContent = (liked ? '♥ ' : '♡ ') + likes;
-}
-function paintFav(button, favorite){
-  button.setAttribute('aria-pressed', String(favorite));
-  button.textContent = favorite ? 'En favoritos' : 'Favorito';
-}
-
-const benchSort = document.getElementById('benchSort');
-const onlyLikedFilter = document.getElementById('onlyLikedFilter');
-onlyLikedFilter.addEventListener('change', () => loadBenches(0));
-const benchStatus = document.getElementById('benchStatus');
-const benchQuery = document.getElementById('benchQuery');
-const benchPages = document.getElementById('benchPages');
-const benchPrev = document.getElementById('benchPrev');
-const benchNext = document.getElementById('benchNext');
-const benchPageNumber = document.getElementById('benchPageNumber');
-let benchLoadVersion = 0;
-let currentBenchPage = 0;
-let benchTotalPages = 0;
-let displayedBenchSort = benchSort.value;
-let benchSearchText = '';
-let displayedBenchSearchText = '';
-
-function bindCatalogSearch(formId, input, search){
-  document.getElementById(formId).addEventListener('submit', event => {
-    event.preventDefault();
-    search(input.value.trim());
-  });
-  input.addEventListener('input', () => {
-    if (!input.value.trim()) search('');
-  });
-}
-
-benchSort.addEventListener('change', () => loadBenches(0));
-bindCatalogSearch('benchSearch', benchQuery, text => {
-  benchSearchText = text;
-  loadBenches(0);
-});
-benchPrev.addEventListener('click', () => goToBenchPage(currentBenchPage - 1));
-benchNext.addEventListener('click', () => goToBenchPage(currentBenchPage + 1));
-
-function updateBenchPages(loading = false){
-  benchPages.classList.toggle('hidden', benchTotalPages <= 1);
-  benchPages.classList.toggle('flex', benchTotalPages > 1);
-  benchPageNumber.textContent = `Páxina ${currentBenchPage + 1} de ${benchTotalPages}`;
-  benchPrev.disabled = loading || currentBenchPage === 0;
-  benchNext.disabled = loading || currentBenchPage + 1 >= benchTotalPages;
-}
-
-async function goToBenchPage(page){
-  if (await loadBenches(page) && !document.getElementById('benchesTab').classList.contains('hidden')) {
-    document.getElementById('benchHeading').focus();
-  }
-}
-
-async function loadBenches(page = currentBenchPage){
-  const version = ++benchLoadVersion;
-  const sort = benchSort.value;
-  const query = benchSearchText;
-  const grid=document.getElementById('benchGrid');
-  updateBenchPages(true);
-  if (!grid.children.length) flash(benchStatus, 'Cargando bancos…', 'info');
-  try{
-    const params = new URLSearchParams({page, size: 100, sort});
-    if (query) params.set('q', query);
-    const [data, likedIds] = await Promise.all([
-      api('/benches?' + params), api('/benches/liked'), fetchFavoriteIds()
-    ]);
-    if (version !== benchLoadVersion) return;
-    const liked = new Set(likedIds || []);
-    const onlyLiked = onlyLikedFilter.checked;
-    const rawItems = data?.content ?? [];
-    const items = onlyLiked ? rawItems.filter(b => liked.has(b.benchID)) : rawItems;
-    const totalPages = data?.page?.totalPages ?? 0;
-    const lastPage = Math.max(0, totalPages - 1);
-    if (page > lastPage) return await loadBenches(lastPage);
-    const count = onlyLiked ? items.length : (data?.page?.totalElements ?? items.length);
-    document.getElementById('benchCount').textContent = countLabel(count, 'banco', 'bancos');
-    flash(benchStatus, items.length ? '' : query ? 'Non se atoparon bancos.' : 'Aínda non hai bancos. Engade o primeiro!', 'info');
-    grid.replaceChildren(...items.map(b => benchCard(b, liked.has(b.benchID))));
-    currentBenchPage = page;
-    benchTotalPages = totalPages;
-    displayedBenchSort = sort;
-    displayedBenchSearchText = query;
-    return true;
-  }catch(error){
-    if (version === benchLoadVersion) {
-      benchSort.value = displayedBenchSort;
-      benchSearchText = displayedBenchSearchText;
-      if (benchQuery.value.trim() === query) benchQuery.value = displayedBenchSearchText;
-      flash(benchStatus, errorText(error), 'error');
-    }
-  }finally{
-    if (version === benchLoadVersion) updateBenchPages();
-  }
-}
-
-function benchCard(b, isLiked){
-  const canDelete = isAdmin() || (b.owner && b.owner === currentUserID());
-  const card = createBenchCard(b, '<button type="button" class="likeBtn bench-like"></button>', `
-    <button type="button" class="favBtn"></button>
-    ${canDelete ? '<button type="button" class="delBtn text-red-700">Borrar</button>' : ''}`);
-  const likeBtn = card.querySelector('.likeBtn');
-  paintLike(likeBtn, isLiked, b.likes ?? 0);
-  likeBtn.addEventListener('click', async ()=>{
-    const wasLiked = likeBtn.getAttribute('aria-pressed') === 'true';
-    setBusy(likeBtn, true);
-    try{
-      const updated = await api('/benches/'+b.benchID+'/like',{method: wasLiked ? 'DELETE' : 'PUT'});
-      b.likes = updated && updated.likes != null ? updated.likes : Math.max(0, (b.likes ?? 0) + (wasLiked ? -1 : 1));
-      paintLike(likeBtn, !wasLiked, b.likes);
-    }catch(e){ msg(errorText(e)); }
-    finally{ setBusy(likeBtn, false); }
-  });
-  const favBtn = card.querySelector('.favBtn');
-  paintFav(favBtn, userFavoriteIds.has(b.benchID));
-  favBtn.addEventListener('click', async ()=>{
-    const favorite = userFavoriteIds.has(b.benchID);
-    setBusy(favBtn, true);
-    try{
-      await api('/benches/'+b.benchID+'/favorite',{method: favorite ? 'DELETE' : 'POST'});
-      if (favorite) userFavoriteIds.delete(b.benchID); else userFavoriteIds.add(b.benchID);
-      paintFav(favBtn, !favorite);
-    }catch(e){ msg(errorText(e)); }
-    finally{ setBusy(favBtn, false); }
-  });
-  const delBtn=card.querySelector('.delBtn');
-  if(delBtn) delBtn.addEventListener('click', async ()=>{
-    if(!await confirmAction('Queres borrar o banco #'+b.benchID+'? Tamén se borrarán as súas valoracións.')) return;
-    setBusy(delBtn, true);
-    try{
-      await api('/benches/'+b.benchID,{method:'DELETE'});
-      msg('Banco borrado.', 'success');
-      await loadBenches();
-    }catch(e){
-      msg(errorText(e));
-      setBusy(delBtn, false);
-    }
-  });
-  return card;
-}
-
-const favoriteStatus = document.getElementById('favoriteStatus');
-async function loadFavorites(){
-  const grid = document.getElementById('favoriteGrid');
-  const session = currentSession();
-  if (!grid.children.length) flash(favoriteStatus, 'Cargando favoritos…', 'info');
-  try{
-    const items = (await api('/benches/favorites')) || [];
-    if (session !== currentSession()) return;
-    userFavoriteIds = new Set(items.map(b => b.benchID));
-    flash(favoriteStatus, items.length ? '' : 'Aínda non tes bancos favoritos gardados.', 'info');
-    grid.replaceChildren(...items.map(b => {
-      const card = createBenchCard(b, likeBadge(b.likes ?? 0), '<button type="button" class="removeFavBtn text-red-700">Quitar</button>');
-      const button = card.querySelector('.removeFavBtn');
-      button.setAttribute('aria-label', 'Quitar o banco #' + b.benchID + ' de favoritos');
-      button.addEventListener('click', async ()=>{
-        setBusy(button, true);
-        try{
-          await api('/benches/'+b.benchID+'/favorite',{method:'DELETE'});
-          msg('Banco quitado de favoritos.', 'success');
-          await loadFavorites();
-        }catch(e){
-          msg(errorText(e));
-          setBusy(button, false);
-        }
-      });
-      return card;
-    }));
-  }catch(e){
-    if (session === currentSession()) flash(favoriteStatus, errorText(e), 'error');
-  }
-}
-
-// --- Valoracións ---
-
-let currentBench = null;
-let reviewsRequest = 0;
-const reviewsDialog = document.getElementById('reviewsModal');
-const reviewForm = document.getElementById('reviewForm');
-const reviewMsg = document.getElementById('reviewMsg');
-
-function openBenchReviews(b){
-  currentBench = b;
-  document.getElementById('reviewsModalTitle').textContent='Valoracións do banco #'+b.benchID+(b.type ? ' ('+b.type+')' : '');
-  reviewForm.reset();
-  flash(reviewMsg, '');
-  openDialog(reviewsDialog);
-  loadBenchReviews();
-}
-
-function reviewMarkError(value){
-  const mark = Number(value);
-  return value === '' || !Number.isInteger(mark) || mark < 0 || mark > 10 ? 'A nota ten que ser un número enteiro do 0 ao 10.' : '';
-}
-
-async function loadBenchReviews(){
-  const body=document.getElementById('reviewsModalBody');
-  if(!currentBench) return;
-  const request = ++reviewsRequest;
-  body.innerHTML='<p class="text-slate-500">Cargando valoracións…</p>';
-  try{
-    const data=await api('/valoraciones?benchId='+encodeURIComponent(currentBench.benchID)+'&size=200');
-    if (request !== reviewsRequest) return;
-    const items=((data && data.content)||[]).slice().sort((a,c)=>String(c.date||'').localeCompare(String(a.date||'')));
-    body.innerHTML='';
-    if(items.length===0){ body.innerHTML='<p class="text-slate-500">Este banco aínda non ten valoracións. Sé a primeira persoa en valoralo!</p>'; return; }
-    items.forEach(r => body.appendChild(reviewItem(r)));
-  }catch(err){
-    if (request === reviewsRequest) body.innerHTML='<p class="text-red-700">'+esc(errorText(err))+'</p>';
-  }
-}
-
-function reviewItem(r){
-  const u=r.reviewer||{};
-  const nombre=[u.name,u.lastName].filter(Boolean).join(' ');
-  const own = Boolean(u.userID) && u.userID === currentUserID();
-  const el=document.createElement('article');
-  el.className='border rounded-xl p-3 bg-slate-50';
-  el.innerHTML=`
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <p class="font-semibold break-words">${u.userID ? '<button type="button" class="reviewAuthor text-emerald-950 hover:underline">@'+esc(u.userID)+'</button>' : '@descoñecido'}${nombre?' <span class="font-normal text-slate-500">· '+esc(nombre)+'</span>':''}</p>
-        <p class="text-xs text-slate-500"><time datetime="${esc(r.date||'')}">${esc(formatDate(r.date))}</time></p>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-        <span class="bg-emerald-950 text-white text-sm font-semibold px-2.5 py-1 rounded-lg" aria-label="Nota: ${esc(r.mark)} de 10">${esc(r.mark)}/10</span>
-        ${own ? '<button type="button" class="editReviewBtn text-emerald-950 text-sm hover:underline">Editar</button>' : ''}
-        ${own || isAdmin() ? '<button type="button" class="delReviewBtn text-red-700 text-sm hover:underline">Borrar</button>' : ''}
-      </div>
-    </div>
-    ${r.note?'<p class="mt-2 text-slate-700 whitespace-pre-wrap break-words">'+esc(r.note)+'</p>':''}`;
-  el.querySelector('.reviewAuthor')?.addEventListener('click', () => openPublicProfile(u.userID));
-  el.querySelector('.editReviewBtn')?.addEventListener('click', () => editReview(el, r));
-  const delBtn=el.querySelector('.delReviewBtn');
-  if(delBtn) delBtn.addEventListener('click', async ()=>{
-    if(!await confirmAction(own ? 'Queres borrar a túa valoración?' : 'Queres borrar a valoración de @'+(u.userID||'descoñecido')+'?')) return;
-    setBusy(delBtn, true);
-    try{
-      await api('/valoraciones/'+r.reviewId,{method:'DELETE'});
-      flash(reviewMsg, 'Valoración borrada.', 'success');
-      await loadBenchReviews();
-      if (benchSort.value === '-reviews') loadBenches();
-    }
-    catch(err){
-      flash(reviewMsg, errorText(err), 'error');
-      setBusy(delBtn, false);
-    }
-  });
-  return el;
-}
-
-// Edición en liña da valoración propia (PATCH con JSON Patch).
-function editReview(el, r){
-  const form = document.createElement('form');
-  form.className = 'mt-3 grid gap-2';
-  form.innerHTML = `
-    <label class="grid gap-1 text-sm font-medium">Nota (0–10)
-      <input name="mark" type="number" min="0" max="10" step="1" inputmode="numeric" required class="border rounded px-3 py-2 font-normal">
-    </label>
-    <label class="grid gap-1 text-sm font-medium">Comentario (opcional)
-      <input name="note" maxlength="2000" class="border rounded px-3 py-2 font-normal">
-    </label>
-    <div class="flex justify-end gap-2">
-      <button type="button" class="quiet-button" data-cancel>Cancelar</button>
-      <button type="submit" class="primary-button">Gardar</button>
-    </div>`;
-  form.elements.mark.value = r.mark ?? '';
-  form.elements.note.value = r.note || '';
-  const view = [...el.children];
-  view.slice(1).forEach(child => child.classList.add('hidden'));
-  el.querySelector('.editReviewBtn').classList.add('hidden');
-  el.append(form);
-  form.elements.mark.focus();
-  form.querySelector('[data-cancel]').addEventListener('click', () => {
-    form.remove();
-    view.forEach(child => child.classList.remove('hidden'));
-    el.querySelector('.editReviewBtn').classList.remove('hidden');
-    el.querySelector('.editReviewBtn').focus();
-  });
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const markError = reviewMarkError(form.elements.mark.value.trim());
-    if (markError) { fieldError(form.elements.mark, markError); return; }
-    const button = form.querySelector('[type="submit"]');
-    setBusy(button, true);
-    try{
-      await api('/valoraciones/'+r.reviewId, {
-        method:'PATCH',
-        headers:{'Content-Type':'application/json-patch+json'},
-        body:JSON.stringify([
-          {op:'replace', path:'/mark', value:Number(form.elements.mark.value)},
-          {op:'replace', path:'/note', value:form.elements.note.value.trim()}
-        ])
-      });
-      flash(reviewMsg, 'Valoración actualizada.', 'success');
-      await loadBenchReviews();
-    }catch(err){
-      showFormError(form, reviewMsg, err);
-      setBusy(button, false);
-    }
-  });
-}
-
-document.getElementById('closeReviewsModal').addEventListener('click', ()=>reviewsDialog.close());
-reviewsDialog.addEventListener('close', ()=>{ currentBench = null; reviewsRequest++; });
-
-reviewForm.addEventListener('submit', async(e)=>{
-  e.preventDefault();
-  if(!currentBench) return;
-  const markField = document.getElementById('reviewMark');
-  const markError = reviewMarkError(markField.value.trim());
-  if (markError) { fieldError(markField, markError); return; }
-  const note = document.getElementById('reviewNote').value.trim();
-  const button = reviewForm.querySelector('[type="submit"]');
-  setBusy(button, true);
-  flash(reviewMsg, '');
-  try{
-    await api('/valoraciones',{method:'POST',body:JSON.stringify({
-      benchOfReview:{benchID:currentBench.benchID},
-      mark:Number(markField.value),
-      note:note || null
-    })});
-    reviewForm.reset();
-    flash(reviewMsg, 'Valoración publicada.', 'success');
-    await loadBenchReviews();
-    if (benchSort.value === '-reviews') loadBenches();
-  }catch(err){ showFormError(reviewForm, reviewMsg, err); }
-  finally{ setBusy(button, false); }
-});
-
-// --- Fotos ---
-
-const IMAGE_TYPES = ['image/jpeg', 'image/png'];
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-function imageFileError(file){
-  if (!IMAGE_TYPES.includes(file.type)) return 'A foto ten que ser JPG ou PNG.';
-  if (file.size > MAX_IMAGE_BYTES) return 'A foto supera os 2 MB.';
-  return '';
-}
-
-function readImageFile(file){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onerror=()=>reject(new AppError('Non se puido ler a foto.'));
-    reader.onload=()=>{
-      const img=new Image();
-      img.onerror=()=>reject(new AppError('O ficheiro non é unha imaxe válida.'));
-      img.onload=()=>resolve({
-        data: reader.result,
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-        resolution: img.naturalWidth+'x'+img.naturalHeight,
-        contentType: file.type||'image/jpeg',
-        size: file.size
-      });
-      img.src=reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-const benchForm = document.getElementById('benchForm');
-const benchFormMsg = document.getElementById('benchFormMsg');
-const addBenchModal = document.getElementById('addBenchModal');
-document.getElementById('openAddBenchBtn').addEventListener('click', () => {
-  benchForm.reset();
-  resetBenchPhoto();
-  flash(benchFormMsg, '');
-  openDialog(addBenchModal);
-  document.getElementById('benchCords').focus();
-});
-document.getElementById('cancelAddBenchBtn').addEventListener('click', () => addBenchModal.close());
-const benchPhoto = document.getElementById('benchPhoto');
-const benchPhotoPreview = document.getElementById('benchPhotoPreview');
-
-function resetBenchPhoto(){
-  benchPhoto.value = '';
-  if (benchPhotoPreview.src) URL.revokeObjectURL(benchPhotoPreview.src);
-  benchPhotoPreview.classList.add('hidden');
-  benchPhotoPreview.removeAttribute('src');
-}
-
-benchPhoto.addEventListener('change', ()=>{
-  const file=benchPhoto.files && benchPhoto.files[0];
-  const error = file ? imageFileError(file) : '';
-  if (benchPhotoPreview.src) URL.revokeObjectURL(benchPhotoPreview.src);
-  if(!file || error){
-    resetBenchPhoto();
-    flash(benchFormMsg, error, 'error');
-    return;
-  }
-  flash(benchFormMsg, '');
-  benchPhotoPreview.src=URL.createObjectURL(file);
-  benchPhotoPreview.classList.remove('hidden');
-});
-
-benchForm.addEventListener('submit', async(e)=>{
-  e.preventDefault();
-  const cordsField=document.getElementById('benchCords');
-  const typeField=document.getElementById('benchType');
-  const point = parseCords(cordsField.value);
-  if (!point) {
-    fieldError(cordsField, 'Escribe a latitude (entre -90 e 90) e a lonxitude (entre -180 e 180) separadas por unha coma. Exemplo: 42.8805, -8.5460');
-    return;
-  }
-  const type=typeField.value.trim();
-  if (!type) { fieldError(typeField, 'Completa este campo.'); return; }
-  const file = benchPhoto.files[0];
-  if (!file) { fieldError(benchPhoto, 'Escolle unha foto do banco.'); return; }
-  const button = benchForm.querySelector('[type="submit"]');
-  setBusy(button, true);
-  flash(benchFormMsg, '');
-  try{
-    const fileError = imageFileError(file);
-    if (fileError) throw new AppError(fileError);
-    const img = await readImageFile(file);
-    if (img.width > 4096 || img.height > 4096) throw new AppError('A foto non pode superar os 4096 × 4096 píxeles.');
-    const photo = await api('/photos',{method:'POST',body:JSON.stringify({resolution:img.resolution,size:img.size,contentType:img.contentType,data:img.data})});
-    const cords = point.lat + ',' + point.lon;
-    await api('/benches',{method:'POST',body:JSON.stringify({cords,type,photo:{photoID:photo.photoID}})});
-    benchForm.reset();
-    resetBenchPhoto();
-    addBenchModal.close();
-    msg('Banco engadido.', 'success');
-    await loadBenches(0);
-  }catch(err){ showFormError(benchForm, benchFormMsg, err); }
-  finally{ setBusy(button, false); }
-});
-
-// Ao iniciar, confíase no token gardado ou complétase a volta de Google.
-const googleSignIn = document.getElementById('googleSignIn');
-const googleSignup = document.getElementById('googleSignup');
-const linkGoogle = document.getElementById('linkGoogle');
-let googleEnabled = false;
-
-googleSignIn.addEventListener('click', () => sessionStorage.removeItem('linkGoogleUser'));
-linkGoogle.addEventListener('click', () => {
-  sessionStorage.setItem('linkGoogleUser', currentUserID());
-  window.location.assign(googleSignIn.href);
-});
-
-function showGoogleSignup(flowToken){
-  document.getElementById('authTitle').textContent = 'Crea a túa conta con Google';
-  document.getElementById('authSwitch').classList.add('hidden');
-  document.getElementById('loginForm').classList.add('hidden');
-  document.getElementById('registerForm').classList.add('hidden');
-  googleSignIn.classList.add('hidden');
-  googleSignup.classList.remove('hidden');
-  const username = document.getElementById('googleUsername');
-  username.focus();
-  googleSignup.onsubmit = async event => {
-    event.preventDefault();
-    const button = googleSignup.querySelector('[type=submit]');
-    setBusy(button, true);
-    try { await finishGoogleLogin(flowToken, username.value.trim()); }
-    catch (error) { showFormError(googleSignup, loginMsg, error); }
-    finally { setBusy(button, false); }
-  };
-}
-
-async function finishGoogleLogin(flowToken, userID){
-  const response = await apiFetch('/auth/google/complete', {method:'POST', auth:false,
-    body:JSON.stringify({flowToken, userID})});
-  const authorization = response.headers.get('Authorization');
-  if (!authorization) throw new AppError(MSG_SERVER);
-  setToken(authorization);
-  showApp();
-}
-
-async function configureGoogleLogin(result){
-  let linkUser;
-  if (result !== null) {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('google');
-    history.replaceState(null, '', url);
-    linkUser = sessionStorage.getItem('linkGoogleUser');
-    sessionStorage.removeItem('linkGoogleUser');
-  }
-  try {
-    const status = await api('/auth/google/status', {auth:false});
-    googleEnabled = status.enabled;
-    googleSignIn.classList.toggle('hidden', !googleEnabled);
-    linkGoogle.classList.toggle('hidden', !googleEnabled);
-    if (result === null) return;
-    if (result !== 'verified' || !status.flowToken) {
-      throw new AppError('Non se puido completar o acceso con Google. Téntao de novo.');
-    }
-    if (linkUser) {
-      if (currentUserID() !== linkUser) throw new AppError('Inicia sesión na conta de BenchMarks que queres vincular.');
-      document.querySelector('[data-tab="profile"]').click();
-      if (await confirmAction('Queres vincular a conta de Google que acabas de verificar?', 'Vincular Google')) {
-        await api('/auth/google/link', {method:'POST', body:JSON.stringify({flowToken:status.flowToken, userID:linkUser})});
-        msg('Conta de Google vinculada.', 'success');
-      }
-    } else if (status.registered) {
-      await finishGoogleLogin(status.flowToken);
-    } else {
-      showLogin();
-      showGoogleSignup(status.flowToken);
-    }
-  } catch (error) {
-    if (result !== null) {
-      if (token()) {
-        if (document.getElementById('appView').classList.contains('hidden')) showApp();
-        msg(errorText(error));
-      } else flash(loginMsg, errorText(error));
-    }
-  }
-}
-
-const googleResult = new URLSearchParams(location.search).get('google');
-if (token() && (googleResult === null || sessionStorage.getItem('linkGoogleUser'))) showApp();
-else showLogin();
-window.addEventListener('DOMContentLoaded', () => configureGoogleLogin(googleResult));
-// --- Dark Mode ---
-const themeToggle = document.getElementById('themeToggle');
-function applyTheme(dark) {
-  document.documentElement.classList.toggle('dark', dark);
-  if (themeToggle) themeToggle.textContent = dark ? '☀️ Modo claro' : '🌙 Modo escuro';
-}
-applyTheme(localStorage.getItem('theme') === 'dark');
-themeToggle?.addEventListener('click', () => {
-  const isDark = !document.documentElement.classList.contains('dark');
-  localStorage.setItem('theme', isDark ? 'dark' : 'light');
-  applyTheme(isDark);
-});
-// --- Scroll to top ---
-const scrollTopBtn = document.getElementById('scrollTopBtn');
-function updateScrollBtn() {
-  const scrolled = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-  scrollTopBtn.style.display = scrolled > 200 ? 'flex' : 'none';
-}
-window.addEventListener('scroll', updateScrollBtn, { passive: true });
-scrollTopBtn.addEventListener('click', () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
-});
-</script>
-<script src="/bench-lists.js" defer></script>
-<script src="/user-profiles.js" defer></script>
+    </form>
+  </dialog>
+
+  <button id="scrollTopBtn" type="button" class="scroll-top hidden" aria-label="Volver arriba"><svg data-icon="arrow-up"></svg></button>
+  <div id="msg" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="activityFeed" class="activity-feed" role="log" aria-live="polite" aria-label="Actividade recente"></div>
+
+  <script src="/maps.js" defer></script>
+  <script src="/core.js" defer></script>
+  <script src="/auth.js" defer></script>
+  <script src="/catalog.js" defer></script>
+  <script src="/bench-detail.js" defer></script>
+  <script src="/new-bench.js" defer></script>
+  <script src="/live-events.js" defer></script>
+  <script src="/bench-lists.js" defer></script>
+  <script src="/user-profiles.js" defer></script>
+  <script src="/app.js" defer></script>
 </body>
 </html>
