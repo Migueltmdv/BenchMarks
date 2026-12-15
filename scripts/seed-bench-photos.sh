@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Carga un catálogo de demostración: cada imagen de static/img se inserta como foto y
+# banco en diez zonas de Galicia. Se ejecuta contra el PostgreSQL de compose.yaml
+# (docker compose up -d) y solo una vez: queda registrado en demo_seed.
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
@@ -19,7 +22,8 @@ SQL
 
     local file resolution type jpeg
     while read -r file resolution type; do
-        jpeg=$(base64 -w 0 "src/main/resources/static/img/$file") || return 1
+        # base64 sin -w: la versión de macOS no lo admite.
+        jpeg=$(base64 < "src/main/resources/static/img/$file" | tr -d '\n') || return 1
         printf '%s\t%s\t%s\n' "$type" "$resolution" "$jpeg"
     done <<'IMAGES'
 img1.jpg 500x333 Wooden

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Arranca la app con el login de Google activado. Pide el ID y el secreto de cliente
+# OAuth por teclado para que no queden en el historial de la shell ni en ningún fichero.
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."

@@ -1,8 +1,20 @@
-# Peticións de proba para o cliente HTTP de IntelliJ (unha por endpoint).
-# Execútaas en orde: os logins gardan os tokens e as altas gardan os ids creados.
+# Peticiones de prueba para el cliente HTTP de IntelliJ (al menos una por endpoint).
+# Ejecútalas en orden: los logins guardan los tokens y las altas guardan los ids creados,
+# que usan las peticiones siguientes.
 @host = http://localhost:18080
 
-### Login como user (contrasinal dos usuarios de proba: 1234)
+# Límites de uso: cada respuesta limitada lleva X-Rate-Limit-Limit/-Remaining/-Reset (también
+# X-RateLimit-*) y X-Quota-Limit/-Remaining. Por defecto, 600 peticiones/minuto y 20.000/día por
+# cliente; registro 20/hora, login 20/minuto, refresh 30/minuto y POST /photos 10/minuto.
+# Al superarlos: 429 con Retry-After y ProblemDetail (/error/too-many-requests o /error/quota-exceeded).
+#
+# Respuestas HAL (application/hal+json; también con Accept: application/json): los listados van en
+# _embedded.<relación> (benches, reviews, photos, users, lists) con "page" y enlaces
+# self/first/prev/next/last, y cada recurso lleva sus _links (p. ej. un banco: reviews, shade, like,
+# favorite, photo, image, owner).
+# El catálogo se puede leer sin cuenta: las peticiones marcadas "(sin JWT)" no llevan Authorization.
+
+### Login como user (contraseña de los usuarios de prueba: 1234)
 POST {{host}}/auth/login
 Content-Type: application/json
 
@@ -18,31 +30,86 @@ Content-Type: application/json
 
 > {% client.global.set("admin_token", response.headers.valueOf("Authorization")); %}
 
-### Rexistro dunha conta nova (contrasinal: 8+ caracteres, unha maiúscula e un número)
+### Registro de una cuenta nueva (contraseña: 8+ caracteres, una mayúscula y un número)
 POST {{host}}/auth/register
 Content-Type: application/json
 
 {"userID": "proba.http", "name": "Proba", "password": "Contrasinal1"}
 
-### Renovar o JWT só coa cookie de refresh (a garda o propio cliente HTTP tras o login)
+### Renovar el JWT solo con la cookie de refresh (el cliente HTTP la guarda tras el login)
 POST {{host}}/auth/refresh
 
 > {% client.global.set("user_token", response.headers.valueOf("Authorization")); %}
 
-### Bancos: listado paxinado e ordenado polos máis valorados
+### Bancos: listado paginado, los más valorados primero
 GET {{host}}/benches?size=5&sort=-reviews
 Authorization: {{user_token}}
 
-### Bancos: busca por texto
+### Bancos: búsqueda por texto
 GET {{host}}/benches?q=wood&size=5
 Authorization: {{user_token}}
 
-### Bancos: paxinación por cursor
-GET {{host}}/benches/cursor?limit=5
+### Bancos: filtros combinados (tipo + cerca de un punto), los más populares primero
+GET {{host}}/benches?type=wood&near=40.41,-3.70&radius=50&sort=-likes,-benchID
 Authorization: {{user_token}}
 
-### Bancos: un banco
+### Bancos: solo los que me gustan (filtrado y paginado en el servidor), los más recientes primero
+GET {{host}}/benches?liked=true&sort=-createdAt&size=5
+Authorization: {{user_token}}
+
+### Bancos: ordenar por un campo no permitido -> 400
+GET {{host}}/benches?sort=owner.password
+Authorization: {{user_token}}
+
+### Bancos: catálogo sin cuenta (sin JWT; 200 en HAL con _embedded.benches y enlaces de paginación)
+GET {{host}}/benches?size=5&page=1
+Accept: application/hal+json
+
+### Bancos: los que me gustan sin cuenta -> 401 (depende de la cuenta activa)
+GET {{host}}/benches?liked=true
+
+### Bancos: paginación por cursor (sin JWT; el bloque siguiente está en _links.next)
+GET {{host}}/benches/cursor?limit=5
+
+> {% client.global.set("next_cursor", response.body._links.next.href); %}
+
+### Bancos: bloque siguiente del cursor (sigue el enlace next tal cual)
+GET {{next_cursor}}
+
+### Bancos: un banco (sin JWT; la versión 1.0 está obsoleta y lleva Deprecation, Sunset y Link)
 GET {{host}}/benches/8
+
+> {% client.global.set("bench8_etag", response.headers.valueOf("ETag")); %}
+
+### Bancos: el mismo banco con el ETag anterior -> 304 sin cuerpo
+GET {{host}}/benches/8
+If-None-Match: {{bench8_etag}}
+
+### Bancos: versión 2.0 por cabecera (location con latitude y longitude numéricas, sin avisos de obsolescencia)
+GET {{host}}/benches/8
+API-Version: 2.0
+
+### Bancos: versión 2.0 por parámetro de query
+GET {{host}}/benches/8?version=2.0
+
+### Bancos: versión 2.0 por parámetro del media type
+GET {{host}}/benches/8
+Accept: application/json;v=2.0
+
+### Bancos: versión que no existe -> 400 ProblemDetail
+GET {{host}}/benches/8
+API-Version: 3.0
+
+### Bancos: sombra por horas (posición del sol + nubosidad de Open-Meteo; por defecto hoy, de 8 a 20)
+GET {{host}}/benches/3/shade
+Authorization: {{user_token}}
+
+### Bancos: sombra en un día e intervalo concretos
+GET {{host}}/benches/3/shade?date=2026-12-20&from=10&to=18
+Authorization: {{user_token}}
+
+### Bancos: sombra con un intervalo invertido -> 400 ProblemDetail
+GET {{host}}/benches/3/shade?from=18&to=10
 Authorization: {{user_token}}
 
 ### Fotos: subir un PNG de 1×1 en Base64
@@ -54,47 +121,63 @@ Content-Type: application/json
 
 > {% client.global.set("photo_id", response.body.photoID); %}
 
-### Bancos: alta coa foto subida (o usuario queda como propietario)
+### Bancos: alta con la foto subida (el usuario queda como propietario)
 POST {{host}}/benches
 Authorization: {{user_token}}
 Content-Type: application/json
 
 {"cords": "42.8805,-8.5460", "type": "Pedra", "photo": {"photoID": {{photo_id}}}}
 
-> {% client.global.set("bench_id", response.body.benchID); %}
+> {% client.global.set("bench_id", response.body.benchID); client.global.set("bench_etag", response.headers.valueOf("ETag")); %}
 
-### Bancos: edición con JSON Patch (só o propietario ou un ADMIN)
+### Bancos: edición con JSON Patch e If-Match (solo el propietario o un ADMIN; devuelve el ETag nuevo)
+PATCH {{host}}/benches/{{bench_id}}
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+If-Match: {{bench_etag}}
+
+[{"op": "replace", "path": "/type", "value": "Madeira"}]
+
+### Bancos: otra edición con el ETag ya caducado -> 412 Precondition Failed (con el ETag actual), sin cambios
+PATCH {{host}}/benches/{{bench_id}}
+Authorization: {{user_token}}
+Content-Type: application/json-patch+json
+If-Match: {{bench_etag}}
+
+[{"op": "replace", "path": "/type", "value": "Perdido"}]
+
+### Bancos: JSON Patch sobre una ruta de solo lectura -> 422
 PATCH {{host}}/benches/{{bench_id}}
 Authorization: {{user_token}}
 Content-Type: application/json-patch+json
 
-[{"op": "replace", "path": "/type", "value": "Madeira"}]
+[{"op": "replace", "path": "/likes", "value": 1000}]
 
 ### Bancos: like (idempotente)
 PUT {{host}}/benches/{{bench_id}}/like
 Authorization: {{user_token}}
 
-### Bancos: quitar o like (idempotente)
+### Bancos: quitar el like (idempotente)
 DELETE {{host}}/benches/{{bench_id}}/like
 Authorization: {{user_token}}
 
-### Bancos: ids dos bancos con like
+### Bancos: ids de los bancos con like
 GET {{host}}/benches/liked
 Authorization: {{user_token}}
 
-### Favoritos: engadir
-POST {{host}}/benches/{{bench_id}}/favorite
+### Favoritos: añadir (PUT idempotente, 204)
+PUT {{host}}/benches/{{bench_id}}/favorite
 Authorization: {{user_token}}
 
 ### Favoritos: listar
 GET {{host}}/benches/favorites
 Authorization: {{user_token}}
 
-### Favoritos: quitar
+### Favoritos: quitar (idempotente, 204)
 DELETE {{host}}/benches/{{bench_id}}/favorite
 Authorization: {{user_token}}
 
-### Valoracións: alta
+### Valoraciones: alta
 POST {{host}}/valoraciones
 Authorization: {{user_token}}
 Content-Type: application/json
@@ -103,22 +186,31 @@ Content-Type: application/json
 
 > {% client.global.set("review_id", response.body.reviewId); %}
 
-### Valoracións: dun banco
-GET {{host}}/valoraciones?benchId={{bench_id}}&size=20
+### Valoraciones: segunda valoración del mismo banco -> 409 con Location de la existente
+POST {{host}}/valoraciones
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"benchOfReview": {"benchID": {{bench_id}}}, "mark": 3}
+
+### Valoraciones: de un banco y de un autor (filtros combinables), ordenadas por nota
+GET {{host}}/valoraciones?benchId={{bench_id}}&userId=user&sort=-mark&size=20
 Authorization: {{user_token}}
 
-### Valoracións: unha valoración
+### Valoraciones: una valoración (sin JWT; enlaces bench y author)
 GET {{host}}/valoraciones/{{review_id}}
-Authorization: {{user_token}}
 
-### Valoracións: edición (só o autor ou un ADMIN)
+> {% client.global.set("review_etag", response.headers.valueOf("ETag")); %}
+
+### Valoraciones: edición con If-Match (solo el autor o un ADMIN; 412 si cambió desde que se leyó)
 PATCH {{host}}/valoraciones/{{review_id}}
 Authorization: {{user_token}}
 Content-Type: application/json-patch+json
+If-Match: {{review_etag}}
 
-[{"op": "replace", "path": "/mark", "value": 9}]
+[{"op": "replace", "path": "/mark", "value": 9}, {"op": "remove", "path": "/note"}]
 
-### Valoracións: borrar (só o autor ou un ADMIN)
+### Valoraciones: borrar (solo el autor o un ADMIN)
 DELETE {{host}}/valoraciones/{{review_id}}
 Authorization: {{user_token}}
 
@@ -126,21 +218,13 @@ Authorization: {{user_token}}
 GET {{host}}/photos?size=5
 Authorization: {{user_token}}
 
-### Fotos: metadatos dunha foto
+### Fotos: metadatos de una foto (sin JWT)
 GET {{host}}/photos/{{photo_id}}
-Authorization: {{user_token}}
 
-### Fotos: imaxe (pública)
+### Fotos: imagen (sin JWT)
 GET {{host}}/photos/{{photo_id}}/image
 
-### Fotos: editar metadatos (só quen a subiu ou un ADMIN)
-PATCH {{host}}/photos/{{photo_id}}
-Authorization: {{user_token}}
-Content-Type: application/json-patch+json
-
-[{"op": "replace", "path": "/resolution", "value": "1x1"}]
-
-### Fotos: borrar (409 se aínda a usa un banco ou unha valoración)
+### Fotos: borrar -> 409 mientras la use un banco o una valoración (aquí, el banco creado antes)
 DELETE {{host}}/photos/{{photo_id}}
 Authorization: {{user_token}}
 
@@ -153,7 +237,7 @@ Content-Type: application/json
 
 > {% client.global.set("list_id", response.body.id); %}
 
-### Listas: as miñas
+### Listas: las mías
 GET {{host}}/bench-lists/mine
 Authorization: {{user_token}}
 
@@ -161,22 +245,22 @@ Authorization: {{user_token}}
 GET {{host}}/bench-lists/public
 Authorization: {{user_token}}
 
-### Listas: gardadas
+### Listas: guardadas
 GET {{host}}/bench-lists/saved
 Authorization: {{user_token}}
 
-### Listas: unha lista
+### Listas: una lista
 GET {{host}}/bench-lists/{{list_id}}
 Authorization: {{user_token}}
 
-### Listas: renomear
+### Listas: renombrar
 PATCH {{host}}/bench-lists/{{list_id}}
 Authorization: {{user_token}}
 Content-Type: application/json-patch+json
 
 [{"op": "replace", "path": "/name", "value": "Lecturas ao sol"}]
 
-### Listas: engadir un banco
+### Listas: añadir un banco
 PUT {{host}}/bench-lists/{{list_id}}/benches/3
 Authorization: {{user_token}}
 
@@ -184,37 +268,98 @@ Authorization: {{user_token}}
 DELETE {{host}}/bench-lists/{{list_id}}/benches/3
 Authorization: {{user_token}}
 
-### Listas: gardar unha lista pública allea (como admin)
+### Listas: guardar una lista pública ajena (como admin)
 PUT {{host}}/bench-lists/{{list_id}}/saved
 Authorization: {{admin_token}}
 
-### Listas: deixar de gardala
+### Listas: dejar de guardarla
 DELETE {{host}}/bench-lists/{{list_id}}/saved
 Authorization: {{admin_token}}
+
+### Listas compartidas: añadir a admin como colaborador (solo la propietaria; idempotente, 204)
+PUT {{host}}/bench-lists/{{list_id}}/members/admin
+Authorization: {{user_token}}
+
+### Listas compartidas: colaboradores (id y nombre visible)
+GET {{host}}/bench-lists/{{list_id}}/members
+Authorization: {{user_token}}
+
+### Listas compartidas: el colaborador añade un banco
+PUT {{host}}/bench-lists/{{list_id}}/benches/6
+Authorization: {{admin_token}}
+
+### Listas compartidas: el colaborador no puede renombrar -> 403
+PATCH {{host}}/bench-lists/{{list_id}}
+Authorization: {{admin_token}}
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/name", "value": "Agora é miña"}]
+
+### Listas compartidas: las listas en las que colaboro
+GET {{host}}/bench-lists/shared
+Authorization: {{admin_token}}
+
+### Listas compartidas: mis listas paginadas, con role OWNER/COLLABORATOR
+GET {{host}}/bench-lists/page?scope=mine
+Authorization: {{admin_token}}
+
+### Mapa de la lista en GeoJSON ([lon, lat])
+GET {{host}}/bench-lists/{{list_id}}/map
+Authorization: {{user_token}}
+Accept: application/geo+json
+
+### Mapa de la lista en KML (Google My Maps / Google Earth)
+GET {{host}}/bench-lists/{{list_id}}/map
+Authorization: {{user_token}}
+Accept: application/vnd.google-earth.kml+xml
+
+### Mapa de la lista en KML por parámetro (descarga)
+GET {{host}}/bench-lists/{{list_id}}/map?format=kml
+Authorization: {{user_token}}
+
+### Mapa de la lista: formato no soportado -> 406
+GET {{host}}/bench-lists/{{list_id}}/map
+Authorization: {{user_token}}
+Accept: text/csv
+
+### Listas compartidas: salir de la lista (el colaborador se quita a sí mismo)
+DELETE {{host}}/bench-lists/{{list_id}}/members/admin
+Authorization: {{admin_token}}
+
+### Configuración pública del cliente web (clave de Google Maps o null)
+GET {{host}}/client-config
 
 ### Listas: borrar
 DELETE {{host}}/bench-lists/{{list_id}}
 Authorization: {{user_token}}
 
-### Bancos: borrar (só o propietario ou un ADMIN)
+### Bancos: borrar con un If-Match caducado -> 412 (no se borra)
+DELETE {{host}}/benches/{{bench_id}}
+Authorization: {{user_token}}
+If-Match: "etag-antigo"
+
+### Bancos: borrar (solo el propietario o un ADMIN; If-Match opcional)
 DELETE {{host}}/benches/{{bench_id}}
 Authorization: {{user_token}}
 
-### Usuarios: listado v1 (paxinado)
+### Usuarios: listado v1 (paginado)
 GET {{host}}/users?size=5&sort=userID
 Authorization: {{admin_token}}
 API-Version: 1
 
-### Usuarios: un usuario
+### Usuarios: un usuario (sin JWT o siendo otra persona: sin fecha de nacimiento)
 GET {{host}}/users/alba.souto
+
+### Usuarios: el propio usuario (incluye la fecha de nacimiento)
+GET {{host}}/users/user
 Authorization: {{user_token}}
 
-### Usuarios: editar o propio perfil
+### Usuarios: sustituir los datos editables (PUT: lo que no se envía queda vacío)
 PUT {{host}}/users/user
 Authorization: {{user_token}}
 Content-Type: application/json
 
-{"location": "Santiago de Compostela"}
+{"name": "User", "lastName": "Demo", "nickname": "user", "birthday": "1990-01-01", "location": "Santiago de Compostela", "description": null}
 
 ### Usuarios: editar con JSON Patch
 PATCH {{host}}/users/user
@@ -223,19 +368,22 @@ Content-Type: application/json-patch+json
 
 [{"op": "replace", "path": "/nickname", "value": "user"}]
 
-### Perfís: buscar persoas
+### Perfiles: buscar personas
 GET {{host}}/users/search?q=alba
 Authorization: {{user_token}}
 
-### Perfís: perfil público
+### Perfiles: perfil público
 GET {{host}}/users/alba.souto/profile
 Authorization: {{user_token}}
 
-### Perfís: resumo
+### Perfiles: valoraciones de un usuario (sin JWT; paginadas)
+GET {{host}}/users/alba.souto/reviews?page=0
+
+### Perfiles: resumen
 GET {{host}}/users/user/summary
 Authorization: {{user_token}}
 
-### Perfís: subir foto de perfil (multipart, campo 'photo')
+### Perfiles: subir la foto de perfil (multipart, campo 'photo')
 PUT {{host}}/users/user/avatar
 Authorization: {{user_token}}
 Content-Type: multipart/form-data; boundary=boundary
@@ -247,20 +395,129 @@ Content-Type: image/jpeg
 < ../main/resources/static/img/img1.jpg
 --boundary--
 
-### Perfís: foto de perfil (pública)
+### Perfiles: foto de perfil (sin JWT)
 GET {{host}}/users/user/avatar
 
-### Perfís: borrar foto de perfil
+### Perfiles: borrar la foto de perfil
 DELETE {{host}}/users/user/avatar
 Authorization: {{user_token}}
 
-### Usuarios: borrar a conta de proba (como admin)
+### Usuarios: borrar la cuenta de prueba (como admin)
 DELETE {{host}}/users/proba.http
 Authorization: {{admin_token}}
 
-### Pechar sesión (borra a cookie de refresh)
+### Cerrar sesión (borra la cookie de refresh)
 POST {{host}}/auth/logout
 Authorization: {{user_token}}
 
-### Estado do servizo (público)
+### Eventos: stream SSE en tiempo real
+# Déjalo abierto y lanza otra petición. Desde terminal:
+#   curl -N -H "Authorization: Bearer ..." http://localhost:18080/events
+GET {{host}}/events
+Accept: text/event-stream
+Authorization: {{user_token}}
+
+### Eventos: crear una valoración emite "valoracion-creada" y, tras el recálculo asíncrono, "media-actualizada"
+# Solo la primera vez: si admin ya valoró el banco 3, responde 409.
+POST {{host}}/valoraciones
+Content-Type: application/json
+Authorization: {{admin_token}}
+
+{"benchOfReview": {"benchID": 3}, "mark": 9}
+
+### Eventos: la media y el número de valoraciones ya recalculados (averageMark, reviewCount)
+GET {{host}}/benches/3
+Authorization: {{user_token}}
+
+### Estado del servicio (público)
 GET {{host}}/actuator/health
+
+# MCP (agentes de IA): todas las llamadas son POST a /mcp con el mismo JWT que la API REST
+# y Accept: application/json, text/event-stream.
+
+### MCP: sin token -> 401 (misma SecurityFilterChain que la API REST)
+POST {{host}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "queries.http", "version": "1.0"}}}
+
+### MCP: initialize (capacidades del servidor)
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "queries.http", "version": "1.0"}}}
+
+### MCP: tools/list (herramientas, descripciones y esquemas JSON de los parámetros)
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+
+### MCP: tools/call buscar_bancos
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "buscar_bancos", "arguments": {"texto": "wood", "tamano": 3}}}
+
+### MCP: tools/call mellores_bancos (los más valorados)
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "mellores_bancos", "arguments": {"criterio": "valoracions", "tamano": 3}}}
+
+### MCP: tools/call detalle_banco
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "detalle_banco", "arguments": {"bancoId": 1}}}
+
+### MCP: tools/call valoracions_dun_banco
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "valoracions_dun_banco", "arguments": {"bancoId": 1, "tamano": 5}}}
+
+### MCP: tools/call valorar_banco (crea una valoración en nombre del usuario del token)
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "valorar_banco", "arguments": {"bancoId": 1, "nota": 8, "comentario": "Cómodo e con boas vistas"}}}
+
+### MCP: valorar_banco con una nota no válida -> resultado isError, sin crear nada
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "valorar_banco", "arguments": {"bancoId": 1, "nota": 7.5}}}
+
+### MCP: resources/read de las normas de valoración
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 9, "method": "resources/read", "params": {"uri": "bancos://normas-valoracion"}}
+
+### MCP: prompts/get recomendar_banco
+POST {{host}}/mcp
+Authorization: {{user_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 10, "method": "prompts/get", "params": {"name": "recomendar_banco", "arguments": {"preferencias": "sombra e vistas ao mar", "tipo": "Stone"}}}

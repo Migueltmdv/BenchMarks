@@ -40,8 +40,6 @@ if [[ "${1:-}" == "--jar" ]]; then
     APP_PID=$!
 fi
 
-# --- utilidades ---------------------------------------------------------------
-
 ok()   { PASSED=$((PASSED + 1)); echo "  ok    $1"; }
 fail() { FAILED=$((FAILED + 1)); echo "  FALLO $1"; [[ -s "$TMP/body" ]] && head -c 400 "$TMP/body" | sed 's/^/        /'; echo; }
 
@@ -59,8 +57,7 @@ JSON=(-H 'Content-Type: application/json')
 PATCH=(-H 'Content-Type: application/json-patch+json')
 PNG_1X1='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
 
-# --- arranque -----------------------------------------------------------------
-
+# Espera hasta 90 s a que la app responda (cubre el arranque con --jar).
 echo "Comprobando $BASE_URL"
 for _ in $(seq 1 90); do
     if curl -s -o /dev/null "$BASE_URL/actuator/health"; then break; fi
@@ -77,12 +74,20 @@ expect_code 200 "cliente web (index.html)"
 req GET /docs/oas
 expect_jq '.info.title == "BenchMarks API"' "OpenAPI con metadatos reales"
 
+echo "Acceso sin cuenta"
+req GET '/benches?size=2'
+expect_code 200 "el catálogo se puede consultar sin token"
+expect_jq '(._embedded.benches | length) == 2 and .page.size == 2' "listado HAL (_embedded.benches + page)"
+expect_jq '._links.next.href != null and ._links.prev == null' "enlaces de paginación: next sí, prev no en la primera página"
+
 echo "Autenticación"
-req GET /benches
-expect_code 401 "sin token -> 401"
+req GET /benches/favorites
+expect_code 401 "los favoritos de la cuenta activa sin token -> 401"
 [[ "$(header WWW-Authenticate)" == "Bearer" ]] && ok "WWW-Authenticate: Bearer" || fail "falta WWW-Authenticate: Bearer"
 [[ "$(header Content-Type)" == application/problem+json* ]] && ok "error como application/problem+json" || fail "el error no es application/problem+json"
-expect_jq '.status == 401 and (.detail | type == "string") and .instance == "/benches"' "ProblemDetail con status, detail e instance"
+expect_jq '.status == 401 and (.detail | type == "string") and .instance == "/benches/favorites"' "ProblemDetail con status, detail e instance"
+req POST /benches "${JSON[@]}" -d '{"cords":"42,-8","type":"Anónimo"}'
+expect_code 401 "dar de alta un banco sin token -> 401"
 
 req GET /benches -H 'Authorization: Bearer token.non.valido'
 expect_code 401 "token inválido -> 401"
@@ -114,9 +119,11 @@ OTHER=(-H "Authorization: $(header Authorization)")
 echo "Bancos"
 req GET '/benches?size=5&sort=-reviews' "${AUTH[@]}"
 expect_code 200 "listado de bancos"
-expect_jq '.content | length > 0' "hay bancos"
+expect_jq '._embedded.benches | length > 0' "hay bancos"
 req GET '/benches?sort=noexiste' "${AUTH[@]}"
 expect_code 400 "ordenar por un campo inexistente -> 400"
+req GET '/benches?sort=owner.password' "${AUTH[@]}"
+expect_code 400 "ordenar por un campo no permitido -> 400"
 req POST /benches "${AUTH[@]}" "${JSON[@]}" -d '{"cords":"200, abc","type":""}'
 expect_code 400 "banco con coordenadas inválidas -> 400"
 expect_jq '.errors.cords and .errors.type' "errores de cords y type"
@@ -131,8 +138,22 @@ expect_jq ".owner == \"$USER_ID\"" "el banco queda a nombre de quien lo crea"
 BENCH_ID="$(jq -r '.benchID' "$TMP/body")"
 req PATCH "/benches/$BENCH_ID" "${OTHER[@]}" "${PATCH[@]}" -d '[{"op":"replace","path":"/type","value":"Ajeno"}]'
 expect_code 403 "otro usuario no puede editarlo"
-req PATCH "/benches/$BENCH_ID" "${AUTH[@]}" "${PATCH[@]}" -d '[{"op":"replace","path":"/type","value":"Madeira"}]'
-expect_code 200 "el propietario lo edita"
+req GET "/benches/$BENCH_ID"
+expect_jq "._links.self.href != null and ._links.reviews.href != null and ._links.owner.href != null" "el banco lleva sus enlaces HAL"
+BENCH_ETAG="$(header ETag)"
+[[ -n "$(header Deprecation)" && -n "$(header Sunset)" ]] && ok "la versión 1.0 avisa de que está obsoleta" || fail "faltan Deprecation/Sunset en la 1.0"
+req GET "/benches/$BENCH_ID" -H "If-None-Match: $BENCH_ETAG"
+expect_code 304 "If-None-Match con el ETag actual -> 304"
+req GET "/benches/$BENCH_ID" -H 'API-Version: 2.0'
+expect_jq '.location.latitude != null and .cords == null' "la versión 2.0 devuelve location numérica"
+req PATCH "/benches/$BENCH_ID" "${AUTH[@]}" "${PATCH[@]}" -H "If-Match: $BENCH_ETAG" -d '[{"op":"replace","path":"/type","value":"Madeira"}]'
+expect_code 200 "el propietario lo edita (If-Match con el ETag actual)"
+req PATCH "/benches/$BENCH_ID" "${AUTH[@]}" "${PATCH[@]}" -H "If-Match: $BENCH_ETAG" -d '[{"op":"replace","path":"/type","value":"Perdido"}]'
+expect_code 412 "If-Match con un ETag antiguo -> 412"
+req PATCH "/benches/$BENCH_ID" "${AUTH[@]}" "${PATCH[@]}" -d '[{"op":"replace","path":"/likes","value":999}]'
+expect_code 422 "una ruta de solo lectura no se puede parchear"
+req PUT "/benches/$BENCH_ID/favorite" "${AUTH[@]}"
+expect_code 204 "marcar favorito (PUT idempotente)"
 req GET /benches/999999 "${AUTH[@]}"
 expect_code 404 "banco inexistente -> 404"
 
@@ -152,6 +173,9 @@ expect_code 404 "valoración de un banco inexistente -> 404"
 req POST /valoraciones "${AUTH[@]}" "${JSON[@]}" -d "{\"benchOfReview\":{\"benchID\":$BENCH_ID},\"mark\":8,\"note\":\"Smoke\"}"
 expect_code 201 "alta de valoración"
 REVIEW_ID="$(jq -r '.reviewId' "$TMP/body")"
+req POST /valoraciones "${AUTH[@]}" "${JSON[@]}" -d "{\"benchOfReview\":{\"benchID\":$BENCH_ID},\"mark\":3}"
+expect_code 409 "segunda valoración del mismo banco -> 409"
+[[ "$(header Location)" == *"/valoraciones/$REVIEW_ID" ]] && ok "Location apunta a la valoración existente" || fail "409 sin Location"
 req DELETE "/valoraciones/$REVIEW_ID" "${OTHER[@]}"
 expect_code 403 "otro usuario no puede borrarla"
 req DELETE "/valoraciones/$REVIEW_ID" "${AUTH[@]}"
@@ -159,13 +183,15 @@ expect_code 204 "el autor la borra"
 
 echo "Fotos"
 req POST /photos "${AUTH[@]}" "${JSON[@]}" -d "{\"data\":\"$(printf '<html></html>' | base64)\"}"
-expect_code 415 "una foto que no es JPEG/PNG -> 415"
+expect_code 422 "una foto que no es JPEG/PNG -> 422"
 req POST /photos "${AUTH[@]}" "${JSON[@]}" -d "{\"data\":\"data:image/png;base64,$PNG_1X1\"}"
 expect_code 201 "subida de PNG"
 expect_jq '.resolution == "1x1"' "resolución calculada en el servidor"
 PHOTO_ID="$(jq -r '.photoID' "$TMP/body")"
 req GET "/photos/$PHOTO_ID/image"
-expect_code 200 "imagen pública"
+expect_code 200 "la imagen es pública"
+req DELETE "/photos/$PHOTO_ID"
+expect_code 401 "borrarla sin token -> 401"
 req DELETE "/photos/$PHOTO_ID" "${OTHER[@]}"
 expect_code 403 "otro usuario no puede borrarla"
 req DELETE "/photos/$PHOTO_ID" "${AUTH[@]}"
