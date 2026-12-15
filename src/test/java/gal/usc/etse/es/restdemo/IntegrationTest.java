@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
     protected static final String JSON_PATCH = "application/json-patch+json";
+    protected static final String PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC";
 
     @Autowired
     protected MockMvc mvc;
@@ -62,5 +63,13 @@ public abstract class IntegrationTest {
 
     protected JsonNode json(MvcResult result) throws Exception {
         return mapper.readTree(result.getResponse().getContentAsString());
+    }
+
+    protected long uploadPhoto(String token) throws Exception {
+        return json(mvc.perform(post("/photos").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":\"" + PNG_1X1 + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn()).get("photoID").asLong();
     }
 }

@@ -45,12 +45,21 @@ Authorization: {{user_token}}
 GET {{host}}/benches/8
 Authorization: {{user_token}}
 
-### Bancos: alta (o usuario queda como propietario)
+### Fotos: subir un PNG de 1×1 en Base64
+POST {{host}}/photos
+Authorization: {{user_token}}
+Content-Type: application/json
+
+{"data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"}
+
+> {% client.global.set("photo_id", response.body.photoID); %}
+
+### Bancos: alta coa foto subida (o usuario queda como propietario)
 POST {{host}}/benches
 Authorization: {{user_token}}
 Content-Type: application/json
 
-{"cords": "42.8805,-8.5460", "type": "Pedra"}
+{"cords": "42.8805,-8.5460", "type": "Pedra", "photo": {"photoID": {{photo_id}}}}
 
 > {% client.global.set("bench_id", response.body.benchID); %}
 
@@ -112,15 +121,6 @@ Content-Type: application/json-patch+json
 ### Valoracións: borrar (só o autor ou un ADMIN)
 DELETE {{host}}/valoraciones/{{review_id}}
 Authorization: {{user_token}}
-
-### Fotos: subir un PNG de 1×1 en Base64
-POST {{host}}/photos
-Authorization: {{user_token}}
-Content-Type: application/json
-
-{"data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"}
-
-> {% client.global.set("photo_id", response.body.photoID); %}
 
 ### Fotos: listado de metadatos
 GET {{host}}/photos?size=5

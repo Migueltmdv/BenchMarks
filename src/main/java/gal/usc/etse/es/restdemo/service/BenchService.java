@@ -68,12 +68,15 @@ public class BenchService {
         this.validator = validator;
     }
 
-    // Alta: el cliente solo envía el id de una foto ya subida (o null).
+    // Alta: el cliente envía el id de una foto ya subida.
     // El usuario autenticado queda como propietario del banco.
     @Transactional
     @CacheEvict(cacheNames = BENCH_CATALOG, allEntries = true)
     public Bench addBench(Bench bench, String userId, boolean admin) throws PhotoNotFoundException {
         gal.usc.etse.es.restdemo.model.entity.Photo photo = resolvePhoto(bench, userId, admin);
+        if (photo == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Engade unha foto para dar de alta o banco");
+        }
         var entity = gal.usc.etse.es.restdemo.model.entity.Bench.from(bench, photo);
         entity.setBenchID(null);
         entity.setLikes(0);

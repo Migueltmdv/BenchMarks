@@ -124,7 +124,8 @@ public class BenchController {
     }
 
     @Operation(summary = "Dar de alta un banco",
-            description = "cords con formato \"latitude,lonxitude\". A foto, se se envía, ten que estar subida antes con POST /photos polo mesmo usuario. "
+            description = "cords con formato \"latitude,lonxitude\". É obrigatorio enviar photo.photoID dunha foto subida antes con POST /photos. "
+                    + "Só un ADMIN pode usar unha foto subida por outra persoa. "
                     + "O usuario autenticado queda como propietario.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('USER','ADMIN')")

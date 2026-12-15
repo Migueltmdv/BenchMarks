@@ -12,9 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Propietarios de bancos, valoraciones y fotos; validación de fotos y likes idempotentes. */
 class OwnershipIntegrationTest extends IntegrationTest {
-    // PNG real de 1x1 píxel.
-    private static final String PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC";
-
     private String owner;
     private String other;
     private String admin;
@@ -26,7 +23,10 @@ class OwnershipIntegrationTest extends IntegrationTest {
         admin = login("admin", "1234");
     }
 
-    private long createBench(String token, String body) throws Exception {
+    private long createBench(String token, String cords, String type, long photoId) throws Exception {
+        String body = """
+                {"cords":"%s","type":"%s","photo":{"photoID":%d}}
+                """.formatted(cords, type, photoId);
         var result = mvc.perform(post("/benches").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
@@ -36,7 +36,7 @@ class OwnershipIntegrationTest extends IntegrationTest {
 
     @Test
     void soOPropietarioOuUnAdminEditanEBorranUnBanco() throws Exception {
-        long id = createBench(owner, "{\"cords\":\" 42.88 , -8.54 \",\"type\":\"Pedra\"}");
+        long id = createBench(owner, " 42.88 , -8.54 ", "Pedra", uploadPhoto(owner));
         mvc.perform(get("/benches/" + id).header(HttpHeaders.AUTHORIZATION, other))
                 .andExpect(jsonPath("$.cords").value("42.88,-8.54"))
                 .andExpect(jsonPath("$.owner").isString());
@@ -123,7 +123,7 @@ class OwnershipIntegrationTest extends IntegrationTest {
         mvc.perform(delete("/photos/" + photoId).header(HttpHeaders.AUTHORIZATION, other)).andExpect(status().isForbidden());
 
         // En uso por un banco: 409, incluso para su autor.
-        long benchId = createBench(owner, "{\"cords\":\"42,-8\",\"type\":\"Pedra\",\"photo\":{\"photoID\":" + photoId + "}}");
+        long benchId = createBench(owner, "42,-8", "Pedra", photoId);
         mvc.perform(delete("/photos/" + photoId).header(HttpHeaders.AUTHORIZATION, owner))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
@@ -139,7 +139,7 @@ class OwnershipIntegrationTest extends IntegrationTest {
 
     @Test
     void likeEUnlikeSonIdempotentes() throws Exception {
-        long id = createBench(owner, "{\"cords\":\"43.36,-8.41\",\"type\":\"Metal\"}");
+        long id = createBench(owner, "43.36,-8.41", "Metal", uploadPhoto(owner));
         mvc.perform(put("/benches/" + id + "/like").header(HttpHeaders.AUTHORIZATION, other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.likes").value(1));
         mvc.perform(put("/benches/" + id + "/like").header(HttpHeaders.AUTHORIZATION, other))

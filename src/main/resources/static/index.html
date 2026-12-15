@@ -337,8 +337,8 @@
             <input id="benchType" name="type" class="border rounded px-3 py-2" placeholder="Madeira, pedra, metal…" maxlength="50" required>
           </label>
           <label class="grid gap-1 text-sm text-slate-600">
-            <span>Foto (opcional): JPG ou PNG ata 2 MB</span>
-            <input id="benchPhoto" type="file" accept="image/jpeg,image/png" class="border rounded px-3 py-1.5 bg-slate-50">
+            <span>Foto obrigatoria (JPG ou PNG ata 2 MB)</span>
+            <input id="benchPhoto" type="file" accept="image/jpeg,image/png" class="border rounded px-3 py-1.5 bg-slate-50" required>
           </label>
           <img id="benchPhotoPreview" style="max-height: 140px; width: auto;" class="hidden object-cover rounded border" alt="Previsualización da foto">
           <p id="benchFormMsg" role="status" class="status-line text-sm"></p>
@@ -1312,21 +1312,19 @@ benchForm.addEventListener('submit', async(e)=>{
   }
   const type=typeField.value.trim();
   if (!type) { fieldError(typeField, 'Completa este campo.'); return; }
+  const file = benchPhoto.files[0];
+  if (!file) { fieldError(benchPhoto, 'Escolle unha foto do banco.'); return; }
   const button = benchForm.querySelector('[type="submit"]');
   setBusy(button, true);
   flash(benchFormMsg, '');
   try{
-    let photo=null;
-    const file = benchPhoto.files && benchPhoto.files[0];
-    if(file){
-      const fileError = imageFileError(file);
-      if (fileError) throw new AppError(fileError);
-      const img=await readImageFile(file);
-      if (img.width > 4096 || img.height > 4096) throw new AppError('A foto non pode superar os 4096 × 4096 píxeles.');
-      photo=await api('/photos',{method:'POST',body:JSON.stringify({resolution:img.resolution,size:img.size,contentType:img.contentType,data:img.data})});
-    }
+    const fileError = imageFileError(file);
+    if (fileError) throw new AppError(fileError);
+    const img = await readImageFile(file);
+    if (img.width > 4096 || img.height > 4096) throw new AppError('A foto non pode superar os 4096 × 4096 píxeles.');
+    const photo = await api('/photos',{method:'POST',body:JSON.stringify({resolution:img.resolution,size:img.size,contentType:img.contentType,data:img.data})});
     const cords = point.lat + ',' + point.lon;
-    await api('/benches',{method:'POST',body:JSON.stringify({cords,type,photo: photo?{photoID:photo.photoID}:null})});
+    await api('/benches',{method:'POST',body:JSON.stringify({cords,type,photo:{photoID:photo.photoID}})});
     benchForm.reset();
     resetBenchPhoto();
     addBenchModal.close();

@@ -83,6 +83,17 @@ class ErrorHandlingIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void altaDunBancoSenFotoResponde400() throws Exception {
+        for (String photo : new String[]{"", ",\"photo\":null", ",\"photo\":{}", ",\"photo\":{\"photoID\":null}"}) {
+            mvc.perform(post("/benches").header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"cords\":\"42.88,-8.54\",\"type\":\"Pedra\"" + photo + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Engade unha foto para dar de alta o banco"));
+        }
+    }
+
+    @Test
     void jsonMalFormadoOrdenacionInexistenteEParametrosNonValidosDan400() throws Exception {
         mvc.perform(post("/benches").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"cords\":"))

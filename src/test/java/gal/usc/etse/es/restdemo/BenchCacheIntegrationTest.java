@@ -32,12 +32,14 @@ class BenchCacheIntegrationTest extends IntegrationTest {
     @Test
     void revalidatesBenchDetailAndInvalidatesCatalogAfterWrites() throws Exception {
         String bearer = login(newUser(), "Contrasinal1");
+        long photoId = uploadPhoto(bearer);
         long id = json(mvc.perform(post("/benches").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"type":"Wooden","cords":"42.88,-8.54"}
-                                """))
+                                {"type":"Wooden","cords":"42.88,-8.54","photo":{"photoID":%d}}
+                                """.formatted(photoId)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.photo.photoID").value(photoId))
                 .andReturn()).get("benchID").asLong();
 
         String etag = mvc.perform(get("/benches/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer))
