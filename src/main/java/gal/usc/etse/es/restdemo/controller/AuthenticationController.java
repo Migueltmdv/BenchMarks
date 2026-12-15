@@ -188,8 +188,8 @@ public class AuthenticationController {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidRefreshTokenException();
         }
-        User user = authentication.login(refreshToken);
-        return tokenResponse(user);
+        var session = authentication.refresh(refreshToken);
+        return tokenResponse(session.user(), session.refreshToken());
     }
 
     // Logout: invalida los refresh tokens del usuario y borra la cookie.
@@ -213,8 +213,10 @@ public class AuthenticationController {
     }
 
     private ResponseEntity<Void> tokenResponse(User loggedUser) {
-        String refreshToken = authentication.regenerateRefreshToken(loggedUser);
+        return tokenResponse(loggedUser, authentication.regenerateRefreshToken(loggedUser));
+    }
 
+    private ResponseEntity<Void> tokenResponse(User loggedUser, String refreshToken) {
         return ResponseEntity.noContent()
                 .headers(headers -> headers.setBearerAuth(loggedUser.password()))
                 .header(HttpHeaders.SET_COOKIE, refreshCookie(refreshToken, REFRESH_PATH, authentication.getRefreshTTL()).toString())

@@ -1,63 +1,33 @@
 package gal.usc.etse.es.restdemo.model.entity;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.redis.core.RedisHash;
-import org.springframework.data.redis.core.TimeToLive;
-import org.springframework.data.redis.core.index.Indexed;
+import jakarta.persistence.*;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
-/**
- * Documento Redis (no tabla SQL) que representa un refresh token.
- * La clave es el propio UUID y 'ttl' indica a Redis cuándo debe caducarlo.
- * Se usa para renovar el JWT sin volver a pedir la contraseña.
- */
-@SuppressWarnings("unused")
-@RedisHash()
+import java.time.Instant;
+
+@Entity
+@Table(name = "refresh_tokens", indexes = @Index(name = "idx_refresh_tokens_expires_at", columnList = "expires_at"))
 public class RefreshToken {
-    // El propio UUID es la clave del documento en Redis.
     @Id
-    private String token;
+    @Column(name = "user_id")
+    private String userId;
 
-    // Usuario propietario del refresh token. @Indexed es necesario para que
-    // deleteAllByUser encuentre sus tokens (rotación y logout); sin él no borraba nada.
-    @Indexed
-    private String user;
+    @MapsId
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private User user;
 
-    // Segundos que Redis mantendrá vivo el documento (7 días).
-    @TimeToLive
-    private long ttl;
+    @Column(name = "token_hash", nullable = false, unique = true, length = 64)
+    private String tokenHash;
 
-    public RefreshToken() { }
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
 
-    public RefreshToken(String token, String user, long ttl) {
-        this.token = token;
-        this.user = user;
-        this.ttl = ttl;
-    }
+    protected RefreshToken() {}
 
-    public String getToken() {
-        return token;
-    }
-
-    public RefreshToken setToken(String token) {
-        this.token = token;
-        return this;
-    }
-
-    public String getUser() {
-        return user;
-    }
-
-    public RefreshToken setUser(String user) {
-        this.user = user;
-        return this;
-    }
-
-    public long getTtl() {
-        return ttl;
-    }
-
-    public RefreshToken setTtl(long ttl) {
-        this.ttl = ttl;
-        return this;
+    public String getUserId() {
+        return userId;
     }
 }

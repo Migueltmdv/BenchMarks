@@ -2,31 +2,48 @@ package gal.usc.etse.es.restdemo.repository;
 
 import gal.usc.etse.es.restdemo.model.entity.RefreshToken;
 import org.jspecify.annotations.NullMarked;
-import org.springframework.data.repository.CrudRepository;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collection;
-import java.util.List;
+import java.time.Instant;
 import java.util.Optional;
 
-/**
- * Repositorio CRUD de refresh tokens en Redis.
- * findByToken busca el UUID y deleteAllByUser invalida todas las sesiones
- * de un usuario (logout o rotación del token).
- */
-@SuppressWarnings("UnusedReturnValue")
 @NullMarked
-@Repository
-public interface RefreshTokenRepository extends CrudRepository<RefreshToken, String> {
-    List<RefreshToken> findAllByUser(String user);
+public interface RefreshTokenRepository extends Repository<RefreshToken, String> {
+    Optional<RefreshToken> findByTokenHashAndExpiresAtAfter(String tokenHash, Instant now);
 
-    // Los repositorios de Redis no ejecutan consultas derivadas de borrado
-    // (deleteAllBy... no borraba nada), así que se buscan y se borran a mano.
-    default Collection<RefreshToken> deleteAllByUser(String user) {
-        List<RefreshToken> tokens = findAllByUser(user);
-        deleteAll(tokens);
-        return tokens;
-    }
+    @Modifying
+    @Transactional
+    @Query(value = """
+            insert into refresh_tokens (user_id, token_hash, expires_at) values (:userId, :tokenHash, :expiresAt)
+            on conflict (user_id) do update set token_hash = excluded.token_hash, expires_at = excluded.expires_at
+            """, nativeQuery = true)
+    void saveForUser(@Param("userId") String userId, @Param("tokenHash") String tokenHash,
+                     @Param("expiresAt") Instant expiresAt);
 
-    Optional<RefreshToken> findByToken(String token);
+    @Modifying
+    @Query("""
+            update RefreshToken t set t.tokenHash = :newHash, t.expiresAt = :expiresAt
+            where t.tokenHash = :oldHash and t.expiresAt > :now
+            """)
+    int rotate(@Param("oldHash") String oldHash, @Param("newHash") String newHash,
+               @Param("now") Instant now, @Param("expiresAt") Instant expiresAt);
+
+    @Modifying
+    @Transactional
+    @Query("delete from RefreshToken t where t.tokenHash = :tokenHash and t.expiresAt > :now")
+    int deleteActiveToken(@Param("tokenHash") String tokenHash, @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("delete from RefreshToken t where t.userId = :userId")
+    void deleteAllByUser(@Param("userId") String userId);
+
+    @Modifying
+    @Transactional
+    @Query("delete from RefreshToken t where t.expiresAt <= :now")
+    void deleteExpired(@Param("now") Instant now);
 }

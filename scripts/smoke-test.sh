@@ -6,7 +6,7 @@
 #   BASE_URL=https://bench.example.org scripts/smoke-test.sh
 #   scripts/smoke-test.sh --jar                 # genera el jar con bootJar, lo arranca en
 #                                               # el puerto $PORT (18081) y lo prueba
-#                                               # (necesita PostgreSQL y Redis: docker compose up -d)
+#                                               # (necesita PostgreSQL: docker compose up -d)
 #
 # Requisitos: bash, curl y jq. Usa los usuarios de prueba (user/admin con contraseña 1234)
 # y crea un usuario, un banco, una valoración y una foto que borra al terminar.

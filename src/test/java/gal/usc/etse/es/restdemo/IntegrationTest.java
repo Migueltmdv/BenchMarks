@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Base de los tests de integración: aplicación completa (seguridad, MVC, JPA y Redis)
+ * Base de los tests de integración: aplicación completa (seguridad, MVC y JPA)
  * sobre contenedores efímeros, con los datos de ejemplo de src/main/resources/sql.
  * Todas las clases comparten el mismo contexto de Spring.
  */

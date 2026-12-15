@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Limita los intentos de inicio de sesión fallidos por IP y por usuario, y
  * aplica un bloqueo temporal cuando se supera el umbral.
  * - En memoria: suficiente para una instancia; con varias instancias haría falta
- *   un almacén compartido (Redis, por ejemplo).
+ *   un almacén compartido.
  * - Un login correcto limpia los fallos del usuario, pero no los de la IP, para
  *   que no baste con una cuenta válida para eludir el límite por IP.
  */

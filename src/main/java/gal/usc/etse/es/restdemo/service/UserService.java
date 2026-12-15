@@ -261,7 +261,6 @@ public class UserService implements UserDetailsService {
             photos.clearUploader(userID);
             avatars.findById(userID).ifPresent(avatars::delete);
             userRepository.delete(user);
-            refreshTokens.deleteAllByUser(userID);
         });
     }
 

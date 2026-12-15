@@ -1,7 +1,6 @@
 package gal.usc.etse.es.restdemo.service;
 
 import gal.usc.etse.es.restdemo.exception.InvalidRefreshTokenException;
-import gal.usc.etse.es.restdemo.model.entity.RefreshToken;
 import gal.usc.etse.es.restdemo.model.dto.User;
 import gal.usc.etse.es.restdemo.repository.RefreshTokenRepository;
 import gal.usc.etse.es.restdemo.repository.RoleRepository;
@@ -14,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.resilience.annotation.ConcurrencyLimit;
 import org.springframework.resilience.annotation.Retryable;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AccountStatusException;
@@ -26,8 +26,12 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -36,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Servicio central de autenticación.
  * - login: valida credenciales y emite un JWT firmado (RS256).
- * - login(refreshToken): renueva el JWT a partir del token guardado en Redis,
+ * - refresh: renueva el JWT a partir del token registrado en PostgreSQL,
  *   sin volver a pedir la contraseña.
  * - regenerate/invalidate: gestionan los refresh tokens (TTL de 7 días).
  * - parseJWT: verifica el token y devuelve el usuario.
@@ -53,7 +57,7 @@ public class AuthenticationService {
     @Value("${auth.jwt.ttl:PT15M}")
     private Duration tokenTTL;
 
-    @Value("${auth.refresh.ttl:PT72H}")
+    @Value("${auth.refresh.ttl:P7D}")
     private Duration refreshTTL;
 
     @Autowired
@@ -112,21 +116,24 @@ public class AuthenticationService {
         return new User(username, null, null, null, null, null, null, token, null, new HashSet<>(roles));
     }
 
-    // Renovación: el refresh token es un UUID guardado en Redis -> usuario.
-    // Se emite un JWT nuevo con los roles actuales, sin reautenticar con la contraseña.
-    public User login(String refreshToken) throws InvalidRefreshTokenException {
-        Optional<RefreshToken> token = refreshTokenRepository.findById(refreshToken);
-        if (token.isEmpty()) {
-            throw new InvalidRefreshTokenException();
-        }
+    @Transactional(rollbackFor = InvalidRefreshTokenException.class)
+    public RefreshedSession refresh(String refreshToken) throws InvalidRefreshTokenException {
+        String oldHash = hashRefreshToken(refreshToken);
+        var storedToken = refreshTokenRepository.findByTokenHashAndExpiresAtAfter(oldHash, Instant.now())
+                .orElseThrow(InvalidRefreshTokenException::new);
+        var user = userRepository.findByUserID(storedToken.getUserId())
+                .orElseThrow(InvalidRefreshTokenException::new);
 
-        var user = userRepository.findByUserID(token.get().getUser());
-        if (user.isEmpty()) {
-            refreshTokenRepository.delete(token.get());
+        String nextToken = UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        // Solo una petición puede cambiar el hash anterior, incluso entre instancias.
+        if (refreshTokenRepository.rotate(oldHash, hashRefreshToken(nextToken), now, now.plus(refreshTTL)) == 0) {
             throw new InvalidRefreshTokenException();
         }
-        return issueTokenForAccount(user.get());
+        return new RefreshedSession(issueTokenForAccount(user), nextToken);
     }
+
+    public record RefreshedSession(User user, String refreshToken) {}
 
     public User loginVerifiedGoogleUser(String subject) {
         return issueTokenForAccount(userRepository.findByGoogleSubject(subject)
@@ -141,38 +148,41 @@ public class AuthenticationService {
         return refreshTTL;
     }
 
-    // Rotación: se eliminan los refresh tokens previos del usuario y se crea uno nuevo.
+    // Cada inicio de sesión sustituye el refresh token anterior del usuario.
     public String regenerateRefreshToken(User user) {
-        UUID uuid = UUID.randomUUID();
-        RefreshToken refreshToken = new RefreshToken(uuid.toString(), user.userID(), refreshTTL.toSeconds());
-        refreshTokenRepository.deleteAllByUser(user.userID());
-        refreshTokenRepository.save(refreshToken);
-
-        return refreshToken.getToken();
+        String token = UUID.randomUUID().toString();
+        refreshTokenRepository.saveForUser(user.userID(), hashRefreshToken(token), Instant.now().plus(refreshTTL));
+        return token;
     }
 
     // Logout: el usuario se identifica por el refresh token o, si no hay, por el
     // JWT (que tiene que ser válido). Si no se puede identificar no hay nada que cerrar.
     public void logout(@Nullable String refreshToken, @Nullable String jwt) {
-        String username = null;
-        if (refreshToken != null && !refreshToken.isBlank()) {
-            username = refreshTokenRepository.findById(refreshToken).map(RefreshToken::getUser).orElse(null);
+        if (refreshToken != null && !refreshToken.isBlank()
+                && refreshTokenRepository.deleteActiveToken(hashRefreshToken(refreshToken), Instant.now()) > 0) {
+            return;
         }
-        if (username == null && jwt != null && !jwt.isBlank()) {
+        if (jwt != null && !jwt.isBlank()) {
             try {
-                username = parseJWT(jwt).userID();
+                refreshTokenRepository.deleteAllByUser(parseJWT(jwt).userID());
             } catch (JwtException | AuthenticationException | IllegalArgumentException e) {
                 // Token inválido o caducado: no hay sesión que cerrar.
             }
         }
-        if (username != null) {
-            invalidateTokens(username);
-        }
     }
 
-    // Invalida todas las sesiones de refresh del usuario.
-    public void invalidateTokens(String username) {
-        refreshTokenRepository.deleteAllByUser(username);
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
+    public void deleteExpiredRefreshTokens() {
+        refreshTokenRepository.deleteExpired(Instant.now());
+    }
+
+    private static String hashRefreshToken(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no está disponible", e);
+        }
     }
 
     public User parseJWT(String token) throws JwtException {

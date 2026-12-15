@@ -2,9 +2,16 @@ package gal.usc.etse.es.restdemo;
 
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -21,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 401/403, refresh solo con cookie, logout y registro validado. */
 class AuthenticationIntegrationTest extends IntegrationTest {
     private static final String REFRESH_COOKIE = "RefreshToken";
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Test
     void oListadoDeUsuariosManténAVersiónPaxinada() throws Exception {
@@ -154,6 +164,40 @@ class AuthenticationIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value(401));
         mvc.perform(post("/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, "inventado")))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void oRefreshTokenGárdaseComoHashEDeixaDeValerCandoCaduca() throws Exception {
+        String user = newUser();
+        Cookie token = loginResult(user, "Contrasinal1").getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(token).isNotNull();
+        String stored = jdbc.queryForObject("select token_hash from refresh_tokens where user_id = ?", String.class, user);
+        assertThat(stored).matches("[0-9a-f]{64}").isNotEqualTo(token.getValue());
+
+        assertThat(jdbc.update("update refresh_tokens set expires_at = now() - interval '1 second' where user_id = ?", user))
+                .isEqualTo(1);
+        mvc.perform(post("/auth/refresh").cookie(token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void sóUnhaPeticiónPodeRenovarOMesmoToken() throws Exception {
+        String user = newUser();
+        Cookie token = loginResult(user, "Contrasinal1").getResponse().getCookie(REFRESH_COOKIE);
+        assertThat(token).isNotNull();
+
+        var start = new CountDownLatch(1);
+        Callable<Integer> refresh = () -> {
+            start.await();
+            return mvc.perform(post("/auth/refresh").cookie(new Cookie(REFRESH_COOKIE, token.getValue())))
+                    .andReturn().getResponse().getStatus();
+        };
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(refresh);
+            var second = executor.submit(refresh);
+            start.countDown();
+            assertThat(new int[]{first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)})
+                    .containsExactlyInAnyOrder(204, 401);
+        }
     }
 
     @Test

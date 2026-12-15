@@ -5,8 +5,8 @@ API REST para valorar bancos públicos: bancos, valoraciones, fotos y usuarios, 
 ## Requisitos
 
 - **JDK 17 o superior** para lanzar Gradle. El proyecto compila con Java 25; si no lo tienes, Gradle lo descarga solo.
-- **Docker** (Docker Desktop abierto). Postgres y Redis se levantan automáticamente desde `compose.yaml`.
-- Puertos libres: `18080` (API), `15432` (Postgres) y `6379` (Redis).
+- **Docker** (Docker Desktop abierto). PostgreSQL se levanta automáticamente desde `compose.yaml`.
+- Puertos libres: `18080` (API) y `15432` (PostgreSQL).
 
 ## Ejecutar
 
@@ -32,6 +32,9 @@ en la cabecera `Authorization`; envíalo como `Authorization: Bearer <token>` en
 El JWT dura 15 minutos. El login deja además un refresh token (7 días) en una cookie `HttpOnly` limitada a `/auth`:
 `POST /auth/refresh` sin cuerpo ni JWT devuelve un JWT nuevo en `Authorization` y rota la cookie, y
 `POST /auth/logout` invalida la sesión y borra la cookie (funciona aunque el JWT haya caducado).
+
+PostgreSQL guarda el hash del refresh token y su fecha de caducidad. Al actualizar desde una versión anterior,
+los usuarios tendrán que volver a iniciar sesión cuando necesiten renovar su JWT.
 
 Para registrarse (`POST /auth/register`) el usuario debe tener de 3 a 30 letras, números, `.`, `_` o `-`, y la
 contraseña al menos 8 caracteres con una mayúscula y un número.
@@ -105,7 +108,7 @@ BenchMarks usa Caffeine en memoria por instancia para los DTO de bancos. Cada de
 
 Las escrituras invalidan las entradas afectadas tras confirmar la transacción. Los cambios de banco o de «me gusta» invalidan el detalle y el listado correspondiente. Los cambios de metadatos de fotos y el borrado de cuentas pueden afectar a varios bancos. Las altas y bajas de valoraciones invalidan el listado, ya que pueden alterar el orden `sort=-reviews`.
 
-`GET /benches/{id}` devuelve `ETag` y `Cache-Control: no-cache, private`. Con un JWT válido, el cliente puede enviar `If-None-Match` con el `ETag` anterior y recibir `304 Not Modified` sin cuerpo si el detalle sigue igual. PostgreSQL conserva los datos y Redis sigue gestionando los usos de autenticación existentes.
+`GET /benches/{id}` devuelve `ETag` y `Cache-Control: no-cache, private`. Con un JWT válido, el cliente puede enviar `If-None-Match` con el `ETag` anterior y recibir `304 Not Modified` sin cuerpo si el detalle sigue igual.
 
 ### Listas de bancos
 
@@ -135,13 +138,13 @@ scripts/smoke-test.sh          # comprueba los flujos principales contra una app
 
 `scripts/smoke-test.sh` usa `http://localhost:18080` por defecto; se puede cambiar con `BASE_URL=https://... scripts/smoke-test.sh`.
 Con `scripts/smoke-test.sh --jar` genera el jar con `bootJar`, lo arranca en el puerto 18081 (o `PORT`) y lo prueba, lo que
-comprueba también que el jar ejecutable arranca (necesita PostgreSQL y Redis en marcha: `docker compose up -d`).
+comprueba también que el jar ejecutable arranca con PostgreSQL en marcha (`docker compose up -d`).
 Termina con código distinto de 0 si falla alguna comprobación.
 
 ## Producción
 
 1. Genera el jar ejecutable: `./gradlew bootJar` (queda en `build/libs/rest-demo-0.0.1-SNAPSHOT.jar`).
-2. Prepara un PostgreSQL y un Redis externos. El esquema se crea y actualiza solo al arrancar (`spring.jpa.generate-ddl`).
+2. Prepara un PostgreSQL. El esquema se crea y actualiza solo al arrancar (`spring.jpa.generate-ddl`).
 3. Genera un almacén de claves propio para firmar los JWT (no uses el `keys.p12` de desarrollo), por ejemplo:
    `keytool -genkeypair -alias jwt -keyalg Ed25519 -storetype PKCS12 -keystore /etc/benchmarks/keys.p12 -validity 3650 -dname "CN=BenchMarks"`
 4. Arranca con Java 25 y las variables de entorno:
@@ -151,9 +154,6 @@ export SPRING_PROFILES_ACTIVE=prod
 export DB_URL=jdbc:postgresql://db.example.org:5432/benchmarks
 export DB_USERNAME=benchmarks
 export DB_PASSWORD='...'
-export REDIS_HOST=redis.example.org
-export REDIS_PORT=6379
-export SPRING_DATA_REDIS_PASSWORD='...'   # si Redis tiene contraseña
 export KEYSTORE_LOCATION=file:/etc/benchmarks/keys.p12
 export KEYSTORE_PASSWORD='...'
 export JWT_KEY_ALIAS=jwt
@@ -165,7 +165,6 @@ java -jar build/libs/rest-demo-0.0.1-SNAPSHOT.jar
 | Variable | Valor por defecto (solo desarrollo) |
 |---|---|
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | `jdbc:postgresql://localhost:15432/benchMarks` / `admin` / `admin` |
-| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` |
 | `KEYSTORE_LOCATION` | `classpath:keys.p12` |
 | `KEYSTORE_PASSWORD` / `JWT_KEY_ALIAS` / `JWT_KEY_PASSWORD` | `123456789` / `jwt` / `123456789` |
 
