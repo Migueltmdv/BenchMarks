@@ -8,6 +8,10 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * Comprueba el bloqueo de inicio de sesión por fallos repetidos, tanto por usuario como por IP.
+ * Se instancia directamente con umbrales bajos para no depender de la configuración.
+ */
 class LoginRateLimiterTest {
     @Test
     void bloqueaTrasSuperarOsFallosDoUsuario() {

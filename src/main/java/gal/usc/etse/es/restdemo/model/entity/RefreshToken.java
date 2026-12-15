@@ -6,6 +6,11 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 
+/**
+ * Refresh token vigente de un usuario (tabla 'refresh_tokens'). Solo se guarda el hash SHA-256: si se
+ * filtra la base de datos, los tokens no sirven. Hay uno por usuario (la clave es user_id), así que
+ * iniciar sesión de nuevo sustituye al anterior. Se escribe con las consultas de RefreshTokenRepository.
+ */
 @Entity
 @Table(name = "refresh_tokens", indexes = @Index(name = "idx_refresh_tokens_expires_at", columnList = "expires_at"))
 public class RefreshToken {
@@ -27,7 +32,5 @@ public class RefreshToken {
 
     protected RefreshToken() {}
 
-    public String getUserId() {
-        return userId;
-    }
+    public String getUserId() { return userId; }
 }

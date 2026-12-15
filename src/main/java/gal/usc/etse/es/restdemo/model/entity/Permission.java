@@ -5,11 +5,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Permiso granular de la aplicación (por ejemplo 'users:read').
- * Se asigna a roles mediante la tabla role_permissions.
- * La jerarquía de roles los convierte en autoridades tipo 'users:read'.
+ * Permiso granular con la forma recurso:acción (p. ej. 'benches:update'), que es exactamente la
+ * autoridad que comprueban los {@code @PreAuthorize("hasAuthority(...)")}. Se asigna a roles en role_permissions.
  */
-@SuppressWarnings("unused")
 @Entity
 @Table(name = "permissions")
 public class Permission {
@@ -18,32 +16,9 @@ public class Permission {
     private String resource;
     private String action;
 
-    public Permission() {}
+    protected Permission() {}
 
-    public String getId() {
-        return this.id;
-    }
-
-    public Permission setId(String id) {
-        this.id = id;
-        return this;
-    }
-
-    public String getResource() {
-        return resource;
-    }
-
-    public Permission setResource(String resource) {
-        this.resource = resource;
-        return this;
-    }
-
-    public String getAction() {
-        return action;
-    }
-
-    public Permission setAction(String action) {
-        this.action = action;
-        return this;
-    }
+    public String getId() { return id; }
+    public String getResource() { return resource; }
+    public String getAction() { return action; }
 }

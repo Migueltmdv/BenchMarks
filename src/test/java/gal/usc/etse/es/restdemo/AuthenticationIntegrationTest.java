@@ -25,7 +25,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** 401/403, refresh solo con cookie, logout y registro validado. */
+/**
+ * Comprueba la autenticación y la gestión de credenciales: 401 frente a 403, renovación del
+ * JWT solo con la cookie de refresh (rotación, caducidad y uso concurrente), logout, cambio de
+ * contraseña, validación del registro y que el listado de usuarios no expone datos privados.
+ */
 class AuthenticationIntegrationTest extends IntegrationTest {
     private static final String REFRESH_COOKIE = "RefreshToken";
 
@@ -38,11 +42,11 @@ class AuthenticationIntegrationTest extends IntegrationTest {
         mvc.perform(get("/users?size=2&sort=userID").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.size").value(2))
-                .andExpect(jsonPath("$.content.length()").value(2));
+                .andExpect(jsonPath("$._embedded.users.length()").value(2));
         mvc.perform(get("/users?size=2&sort=userID").header(HttpHeaders.AUTHORIZATION, bearer)
                         .header("API-Version", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(2));
+                .andExpect(jsonPath("$._embedded.users.length()").value(2));
         mvc.perform(get("/users").header(HttpHeaders.AUTHORIZATION, bearer).header("API-Version", "0"))
                 .andExpect(status().isBadRequest());
     }
@@ -52,8 +56,8 @@ class AuthenticationIntegrationTest extends IntegrationTest {
         String bearer = login("user", "1234");
         mvc.perform(get("/users?size=1&sort=userID").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].userID").exists())
-                .andExpect(jsonPath("$.content[0].birthday").doesNotExist());
+                .andExpect(jsonPath("$._embedded.users[0].userID").exists())
+                .andExpect(jsonPath("$._embedded.users[0].birthday").doesNotExist());
     }
 
     @Test
@@ -63,7 +67,7 @@ class AuthenticationIntegrationTest extends IntegrationTest {
         String bearer = session.getResponse().getHeader(HttpHeaders.AUTHORIZATION);
         Cookie refresh = session.getResponse().getCookie(REFRESH_COOKIE);
 
-        // Sen contrasinal actual ou co actual incorrecto: 400.
+        // Sin la contraseña actual, o con una incorrecta, responde 400.
         mvc.perform(put("/users/" + user).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"NovoContrasinal1\"}"))
@@ -74,14 +78,14 @@ class AuthenticationIntegrationTest extends IntegrationTest {
                         .content("{\"currentPassword\":\"incorrecto\",\"password\":\"NovoContrasinal1\"}"))
                 .andExpect(status().isBadRequest());
 
-        // Co actual correcto: cambia e invalida o refresh token anterior.
+        // Con la contraseña actual correcta se cambia y se invalida el refresh token anterior.
         mvc.perform(put("/users/" + user).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"Contrasinal1\",\"password\":\"NovoContrasinal1\"}"))
                 .andExpect(status().isOk());
         mvc.perform(post("/auth/refresh").cookie(refresh)).andExpect(status().isUnauthorized());
 
-        // O contrasinal vello xa non vale e o novo si.
+        // La contraseña antigua ya no vale y la nueva sí.
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userID\":\"" + user + "\",\"password\":\"Contrasinal1\"}"))
                 .andExpect(status().isUnauthorized());
@@ -92,14 +96,15 @@ class AuthenticationIntegrationTest extends IntegrationTest {
 
     @Test
     void sinTokenResponde401ConWwwAuthenticateYProblemDetail() throws Exception {
-        mvc.perform(get("/benches"))
+        // El catálogo es público, pero los favoritos de la cuenta activa necesitan sesión.
+        mvc.perform(get("/benches/favorites"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.title").exists())
                 .andExpect(jsonPath("$.type").value("/error/unauthorized"))
-                .andExpect(jsonPath("$.instance").value("/benches"))
+                .andExpect(jsonPath("$.instance").value("/benches/favorites"))
                 .andExpect(jsonPath("$.detail").value("Precisas iniciar sesión"));
     }
 
@@ -115,7 +120,7 @@ class AuthenticationIntegrationTest extends IntegrationTest {
     void conTokenPeroSinPermisoResponde403() throws Exception {
         String token = login("user", "1234");
         mvc.perform(get("/benches").header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isOk());
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/users/admin")
+        mvc.perform(put("/users/admin")
                         .header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
                 .andExpect(status().isForbidden())
@@ -139,7 +144,7 @@ class AuthenticationIntegrationTest extends IntegrationTest {
         assertThat(first.isHttpOnly()).isTrue();
         assertThat(first.getPath()).isEqualTo("/auth");
 
-        // Sin cabecera Authorization: basta con la cookie (el JWT puede haber caducado).
+        // Basta con la cookie: el JWT enviado puede estar caducado y no se tiene en cuenta.
         MvcResult refreshed = mvc.perform(post("/auth/refresh").cookie(first)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer token.caducado.xxx"))
                 .andExpect(status().isNoContent())

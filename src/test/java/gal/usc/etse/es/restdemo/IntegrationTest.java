@@ -19,11 +19,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Base de los tests de integración: aplicación completa (seguridad, MVC y JPA)
- * sobre contenedores efímeros, con los datos de ejemplo de src/main/resources/sql.
- * Todas las clases comparten el mismo contexto de Spring.
+ * Base de los tests de integración: aplicación completa (seguridad, MVC y JPA) sobre un
+ * PostgreSQL efímero con los datos de ejemplo de {@code src/main/resources/sql}. Las
+ * subclases que no cambian propiedades comparten contexto y base de datos, así que crean sus
+ * propios usuarios con {@link #newUser()} para no depender del orden de ejecución.
+ *
+ * <p>Los tests hacen muchas peticiones seguidas desde 127.0.0.1, por eso se suben los
+ * límites globales y se desactivan los de cada endpoint; {@code RateLimitIntegrationTest}
+ * los vuelve a bajar con {@code @TestPropertySource}.
  */
-@SpringBootTest(properties = "spring.docker.compose.enabled=false")
+@SpringBootTest(properties = {
+        "spring.docker.compose.enabled=false",
+        "benchmarks.rate-limit.capacity=1000000",
+        "benchmarks.rate-limit.quota=1000000",
+        "benchmarks.rate-limit.endpoints.enabled=false"
+})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
@@ -36,11 +46,11 @@ public abstract class IntegrationTest {
     @Autowired
     protected JsonMapper mapper;
 
-    // Espía para comprobar cuántas veces se intenta autenticar (reintentos).
+    // Espía para contar los intentos de autenticación en los tests de reintentos.
     @MockitoSpyBean
     protected AuthenticationManager authenticationManager;
 
-    /** Hace login y devuelve el valor de la cabecera Authorization ("Bearer ..."). */
+    /** Inicia sesión y devuelve la cabecera {@code Authorization} ({@code "Bearer ..."}). */
     protected String login(String user, String password) throws Exception {
         return loginResult(user, password).getResponse().getHeader(HttpHeaders.AUTHORIZATION);
     }
@@ -52,7 +62,7 @@ public abstract class IntegrationTest {
                 .andReturn();
     }
 
-    /** Registra un usuario nuevo con nombre único y devuelve su userID. */
+    /** Registra un usuario con identificador único (contraseña {@code Contrasinal1}) y devuelve su userID. */
     protected String newUser() throws Exception {
         String id = "test." + UUID.randomUUID().toString().substring(0, 8);
         mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
@@ -65,6 +75,7 @@ public abstract class IntegrationTest {
         return mapper.readTree(result.getResponse().getContentAsString());
     }
 
+    /** Sube una imagen PNG de 1x1 y devuelve su photoID. */
     protected long uploadPhoto(String token) throws Exception {
         return json(mvc.perform(post("/photos").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)

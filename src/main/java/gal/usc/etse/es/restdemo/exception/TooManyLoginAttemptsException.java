@@ -1,8 +1,8 @@
 package gal.usc.etse.es.restdemo.exception;
 
 /**
- * Excepción de negocio: se superaron os intentos de inicio de sesión permitidos
- * para un usuario ou unha IP, así que hai un bloqueo temporal activo.
+ * Demasiados inicios de sesión fallidos para un usuario o una IP: hay un bloqueo temporal activo
+ * (429). Guarda los segundos que faltan para devolverlos en la cabecera {@code Retry-After}.
  */
 public class TooManyLoginAttemptsException extends RuntimeException {
     private final long retryAfterSeconds;

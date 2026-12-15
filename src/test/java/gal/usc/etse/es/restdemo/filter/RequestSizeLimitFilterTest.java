@@ -1,6 +1,5 @@
 package gal.usc.etse.es.restdemo.filter;
 
-import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -15,6 +14,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Comprueba que el límite de tamaño del cuerpo también se aplica a peticiones
+ * {@code chunked}, que no declaran {@code Content-Length}, y que el cuerpo aceptado
+ * sigue disponible para el resto de la cadena.
+ */
 class RequestSizeLimitFilterTest {
     private final RequestSizeLimitFilter filter = new RequestSizeLimitFilter(JsonMapper.builder().build(), DataSize.ofBytes(10));
 
@@ -44,7 +48,7 @@ class RequestSizeLimitFilterTest {
                 .isEqualTo("1234567890");
     }
 
-    // Simula Transfer-Encoding: chunked: hay cuerpo, pero no Content-Length.
+    // Simula Transfer-Encoding: chunked: hay cuerpo pero no Content-Length.
     private static MockHttpServletRequest chunkedRequest(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/photos") {
             @Override

@@ -1,9 +1,7 @@
--- ============================================================
--- FOTOS DE EJEMPLO (solo metadatos).
--- La columna image_data (bytea) queda a NULL: el frontend usa las
--- imágenes estáticas /img/imgN.jpg cuando el banco no tiene foto real.
--- Se ejecuta antes que benches.sql y reviews.sql, que referencian photo_id.
--- ============================================================
+-- Metadatos de 20 fotos de ejemplo, sin bytes: image_data queda a NULL y el cliente
+-- web muestra las imágenes estáticas /img/imgN.jpg. Va antes que reviews.sql, que
+-- asocia cada foto a una valoración. Como los ids se insertan a mano, al final se
+-- avanza la secuencia para que los POST /photos no generen ids ya ocupados.
 
 DO $$
 BEGIN
@@ -35,9 +33,6 @@ BEGIN
     (20, '1280x720', 325000)
     ON CONFLICT DO NOTHING;
 
-
-    -- Avanza la secuencia para que los POST no choquen con los IDs insertados a mano.
-    -- Sin esto, el siguiente INSERT generaría photo_id=1 y fallaría por PK duplicada.
     PERFORM setval(pg_get_serial_sequence('photos', 'photo_id'), GREATEST(
         (SELECT MAX(photo_id) FROM photos),
         pg_sequence_last_value(pg_get_serial_sequence('photos', 'photo_id')::regclass)

@@ -9,12 +9,11 @@ import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Limita los intentos de inicio de sesión fallidos por IP y por usuario, y
- * aplica un bloqueo temporal cuando se supera el umbral.
- * - En memoria: suficiente para una instancia; con varias instancias haría falta
- *   un almacén compartido.
- * - Un login correcto limpia los fallos del usuario, pero no los de la IP, para
- *   que no baste con una cuenta válida para eludir el límite por IP.
+ * Bloqueo temporal tras varios inicios de sesión fallidos, por usuario (contra quien prueba contraseñas de
+ * una cuenta) y por IP (contra quien prueba muchas cuentas). Es independiente del rate limiting general.
+ * - En memoria: suficiente para una instancia; con varias haría falta un almacén compartido.
+ * - Un login correcto limpia los fallos del usuario, pero no los de la IP, para que no baste con tener
+ *   una cuenta válida para saltarse el límite por IP.
  */
 @Service
 public class LoginRateLimiter {
@@ -103,6 +102,7 @@ public class LoginRateLimiter {
         return type + ':' + (value == null ? "" : value);
     }
 
+    /** Fallos de un usuario o una IP en la ventana actual; se sincroniza sobre la propia instancia. */
     private static final class Attempts {
         private Instant windowStart;
         private Instant lockedUntil;

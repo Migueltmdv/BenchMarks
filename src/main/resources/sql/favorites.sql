@@ -1,4 +1,6 @@
--- Bancos favoritos y «me gusta» de los perfiles de ejemplo.
+-- Favoritos y «me gusta» de los perfiles de ejemplo: cada banco favorito recibe también
+-- un «me gusta», y el contador benches.likes se incrementa solo con los que se insertan
+-- de verdad (ON CONFLICT ... RETURNING), para no contar dos veces los que ya existían.
 DO $$
 BEGIN
     INSERT INTO demo_seed(script) VALUES ('favorites') ON CONFLICT DO NOTHING;

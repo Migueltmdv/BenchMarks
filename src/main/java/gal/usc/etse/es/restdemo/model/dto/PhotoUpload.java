@@ -5,12 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Datos para subir una foto desde el dispositivo del cliente.
- * {@code data} contiene la imagen codificada en Base64 (puede incluir el prefijo data URL).
- * Solo se aceptan JPEG y PNG (se detectan por sus bytes) de hasta 2 MB y 4096 px
- * por lado. resolution, size y contentType se calculan en el servidor a partir de
- * la imagen: los valores del cliente se ignoran.
+ * Cuerpo de POST /photos. {@code data} lleva la imagen en Base64, con o sin prefijo de data URL.
+ * resolution, size y contentType se aceptan por compatibilidad con clientes antiguos, pero se ignoran:
+ * PhotoService los calcula a partir de los bytes.
  */
+@Schema(description = "Foto para subir: imaxe en Base64 no campo data")
 public record PhotoUpload(
         @Size(max = 20, message = "A resolución admite ata 20 caracteres")
         @Schema(description = "Ignorado: calcúlase a partir da imaxe", example = "1920x1080")
@@ -26,5 +25,4 @@ public record PhotoUpload(
         @NotBlank(message = "Falta a imaxe (campo data en Base64)")
         @Schema(description = "Imaxe JPEG ou PNG en Base64 ou como data URL")
         String data
-) {
-}
+) { }

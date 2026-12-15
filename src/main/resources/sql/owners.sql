@@ -1,12 +1,8 @@
--- ============================================================
--- PROPIETARIOS DE LOS DATOS DE EJEMPLO.
--- Cada banco tiene un propietario (quien lo dio de alta): solo él o un ADMIN
--- pueden editarlo o borrarlo. Los 20 bancos de ejemplo se reparten entre
--- varios usuarios de prueba ('user' es dueño de los bancos 8 y 16, 'admin'
--- de los 4, 12 y 20). Cada foto de ejemplo pasa a ser del autor de la
--- valoración que la usa. Se ejecuta el último: necesita usuarios, bancos,
--- fotos y valoraciones. Solo rellena lo que aún no tiene propietario.
--- ============================================================
+-- Propietarios de los datos de ejemplo: solo el propietario o un ADMIN pueden editar o
+-- borrar un banco. Los 20 bancos se reparten por bench_id % 8 ('user' es dueño de los
+-- bancos 8 y 16; 'admin', de los 4, 12 y 20) y cada foto pasa a ser del autor de la
+-- valoración que la usa. Es el último script porque necesita usuarios, bancos, fotos y
+-- valoraciones, y solo rellena lo que aún no tiene propietario.
 
 DO $$
 BEGIN

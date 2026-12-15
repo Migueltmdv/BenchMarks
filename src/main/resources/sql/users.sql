@@ -1,9 +1,7 @@
--- ============================================================
--- USUARIOS DE PRUEBA
--- Contraseña: 1234 para todas las cuentas de prueba.
--- El prefijo {noop} indica al DelegatingPasswordEncoder que no hay hash:
--- es válido solo para datos de ejemplo. En producción se usaría {bcrypt}.
--- ============================================================
+-- Usuarios de prueba, todos con la contraseña 1234; 'admin' tiene el rol ADMIN y el
+-- resto USER. El prefijo {noop} indica al DelegatingPasswordEncoder que la contraseña
+-- no tiene hash, algo aceptable solo en datos de ejemplo (los registros reales usan
+-- {bcrypt}). Solo se asignan roles a los usuarios que se crean en esta ejecución.
 
 DO $$
 BEGIN
@@ -12,7 +10,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- user_id es la PK (String) y el nombre de usuario del login.
+    -- user_id es la clave primaria y el nombre de usuario del login.
     WITH profiles(user_id, name, last_name, nickname, birthday, location) AS (
         VALUES
             ('user', 'Regular', 'User', 'user', DATE '1995-01-01', 'Santiago'),

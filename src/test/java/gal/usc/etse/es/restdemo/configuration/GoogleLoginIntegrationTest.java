@@ -15,6 +15,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Comprueba el inicio de sesión con Google (OIDC): registro, acceso posterior y vinculación
+ * con una cuenta local, exigiendo siempre la sesión del navegador que completó la verificación.
+ *
+ * <p>No se habla con Google: {@code verifiedBrowser} deja en la sesión el mismo estado que
+ * guarda la aplicación tras un login de Google correcto (por eso el test vive en este
+ * paquete: {@code rememberVerifiedLogin} no es público). Las credenciales son ficticias y
+ * solo sirven para activar la configuración de OAuth2.
+ */
 @TestPropertySource(properties = {
         "benchmarks.google.enabled=true", "GOOGLE_CLIENT_ID=test-client", "GOOGLE_CLIENT_SECRET=test-secret"
 })
@@ -32,7 +41,7 @@ class GoogleLoginIntegrationTest extends IntegrationTest {
         mvc.perform(post("/auth/google/complete").session(browser.session()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"flowToken\":\"invalid\",\"userID\":\"novo.usuario\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/benches").session(browser.session()))
+        mvc.perform(get("/benches/favorites").session(browser.session()))
                 .andExpect(status().isUnauthorized());
     }
 

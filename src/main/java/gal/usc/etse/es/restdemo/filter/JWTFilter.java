@@ -8,7 +8,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
@@ -20,56 +19,46 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Filtro que autentica cada petición a partir del token JWT.
- * 1. Si no hay 'Authorization: Bearer ...', deja pasar sin autenticar.
- * 2. Verifica la firma del token y carga el usuario desde la BD.
- * 3. Publica la autenticación en el SecurityContext con sus roles.
- * 4. Si el token es inválido o ha expirado (o su usuario ya no existe), limpia
- *    el contexto, lo marca en la petición y continúa; el AuthenticationEntryPoint
- *    de SecurityConfiguration responderá 401 en las rutas protegidas.
+ * Autentica cada petición a partir del JWT de la cabecera 'Authorization: Bearer ...'.
+ * Sin cabecera la petición sigue como anónima: SecurityConfiguration decide si la ruta lo admite.
+ * Con un token válido se publica el usuario y sus roles en el SecurityContext.
+ * Un token caducado, manipulado o de un usuario borrado no corta aquí la petición: se marca con
+ * INVALID_TOKEN_ATTRIBUTE para que la cadena de seguridad responda 401 incluso en las rutas
+ * públicas, y así el cliente sepa que debe renovar el token en vez de navegar como anónimo.
+ * Solo se ejecuta dentro de la cadena de seguridad (ver SecurityConfiguration).
  */
 @Component
 public class JWTFilter extends OncePerRequestFilter {
-    // Atributo de la petición que indica que llegó un token, pero no era válido.
+    /** Atributo de la petición que indica que llegó un token, pero no era válido. */
     public static final String INVALID_TOKEN_ATTRIBUTE = JWTFilter.class.getName() + ".invalid";
+
+    private static final String BEARER_PREFIX = "Bearer ";
 
     private final AuthenticationService authenticationService;
 
-    @Autowired
     public JWTFilter(AuthenticationService authenticationService) {
         this.authenticationService = authenticationService;
     }
 
     @Override
-    protected void doFilterInternal(
-            @NonNull HttpServletRequest request,
-            @NonNull HttpServletResponse response,
-            @NonNull FilterChain chain
-    ) throws ServletException, IOException {
-        String token = request.getHeader(HttpHeaders.AUTHORIZATION);
-
-        // Sin cabecera Bearer no hay nada que autenticar: se deja pasar.
-        if (token == null || !token.startsWith("Bearer ")) {
+    protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
+                                    @NonNull FilterChain chain) throws ServletException, IOException {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(BEARER_PREFIX)) {
             chain.doFilter(request, response);
             return;
         }
 
         try {
-            // Verifica la firma con la clave pública y carga el usuario de la BD.
-            User user = authenticationService.parseJWT(token.replaceFirst("^Bearer ", ""));
-
-            // Autenticación válida para el resto de la petición: usuario + roles
-            // (sin credenciales: el hash de la contraseña no se guarda en el contexto).
+            User user = authenticationService.parseJWT(header.substring(BEARER_PREFIX.length()));
+            // Sin credenciales: el hash de la contraseña no tiene que viajar en el contexto.
             UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                     user.userID(),
                     null,
                     user.roles().stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList()
             );
-
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (JwtException | AuthenticationException | IllegalArgumentException e) {
-            // Token expirado, manipulado o de un usuario borrado: se limpia el contexto y se sigue.
-            // La cadena de seguridad devolverá 401 en las rutas protegidas.
             SecurityContextHolder.clearContext();
             request.setAttribute(INVALID_TOKEN_ATTRIBUTE, Boolean.TRUE);
         }

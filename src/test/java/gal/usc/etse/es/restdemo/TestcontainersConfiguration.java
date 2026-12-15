@@ -7,8 +7,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * PostgreSQL efímero para los tests de integración (Testcontainers).
- * Spring Boot configura la conexión a partir de @ServiceConnection.
+ * PostgreSQL efímero (Testcontainers) para los tests de integración. Con
+ * {@code @ServiceConnection} Spring Boot toma la URL y las credenciales del contenedor, así
+ * que los tests no dependen de la base de datos de {@code compose.yaml}.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {

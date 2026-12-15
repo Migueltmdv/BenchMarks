@@ -8,8 +8,9 @@ import tools.jackson.databind.JsonNode;
 import java.util.Objects;
 
 /**
- * Una operación JSON Patch: op (add/remove/...), path, from (copy/move)
- * y value (add/replace). @JsonAlias permite leer el campo 'op' del JSON.
+ * Una operación de un JSON Patch tal como llega en el cuerpo de la petición. El RFC llama {@code op}
+ * al tipo de operación; {@code @JsonAlias} lo lee en el componente {@code operation}. {@code from}
+ * solo lo usan copy y move, y {@code value} add, replace y test.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record JsonPatchOperation(@JsonAlias("op") JsonPatchOperationType operation, JsonPointer path, JsonPointer from, JsonNode value) { }

@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 
 /**
- * Sustituye a la página /error de Spring Boot para los errores que no pasan por
- * ErrorController (excepciones en filtros, sendError del contenedor...): también
- * responden con ProblemDetail en gallego y sin trazas ni mensajes internos.
+ * Sustituye a la página /error de Spring Boot (Whitelabel) para los errores que no pasan por
+ * ErrorController: excepciones en filtros, sendError del contenedor, etc. Responde con el
+ * mismo formato ProblemDetail (ver ProblemDetails) y sin trazas ni mensajes internos.
+ * No se puede fusionar con ErrorController: aquel es un @RestControllerAdvice que solo ve
+ * excepciones de los controladores, y este es el controlador al que el contenedor redirige.
  */
 @Hidden
 @RestController
@@ -33,26 +35,7 @@ public class ProblemErrorController implements org.springframework.boot.webmvc.e
             log.error("Erro non controlado fóra dos controladores", error);
         }
 
-        String type = switch (status) {
-            case BAD_REQUEST -> "bad-request";
-            case UNAUTHORIZED -> "unauthorized";
-            case FORBIDDEN -> "forbidden";
-            case NOT_FOUND -> "not-found";
-            case METHOD_NOT_ALLOWED -> "method-not-allowed";
-            case CONTENT_TOO_LARGE -> "too-large";
-            default -> status.is5xxServerError() ? "internal" : "error";
-        };
-        String detail = switch (status) {
-            case BAD_REQUEST -> "A petición non é válida";
-            case UNAUTHORIZED -> "Precisas iniciar sesión";
-            case FORBIDDEN -> "Non tes permiso para realizar esta operación";
-            case NOT_FOUND -> "O recurso solicitado non existe";
-            case METHOD_NOT_ALLOWED -> "Método HTTP non permitido neste recurso";
-            case CONTENT_TOO_LARGE -> "A petición é demasiado grande";
-            default -> status.is5xxServerError() ? "Produciuse un erro interno. Téntao de novo máis tarde" : "Non se puido completar a petición";
-        };
-
-        ProblemDetail problem = ErrorController.problem(status, type, detail);
+        ProblemDetail problem = ProblemDetails.of(status, ProblemDetails.typeFor(status), ProblemDetails.genericDetail(status));
         if (request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String uri) {
             problem.setInstance(URI.create(uri));
         }

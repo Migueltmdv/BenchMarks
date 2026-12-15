@@ -9,7 +9,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.resilience.annotation.ConcurrencyLimit;
 import org.springframework.resilience.annotation.Retryable;
@@ -34,17 +33,24 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Servicio central de autenticación.
- * - login: valida credenciales y emite un JWT firmado (RS256).
- * - refresh: renueva el JWT a partir del token registrado en PostgreSQL,
- *   sin volver a pedir la contraseña.
- * - regenerate/invalidate: gestionan los refresh tokens (TTL de 7 días).
- * - parseJWT: verifica el token y devuelve el usuario.
- * - loadRoleHierarchy: traduce roles y permisos de la BD a Spring Security.
+ * Autenticación propia de BenchMarks: emite y verifica los JWT y gestiona los refresh tokens.
+ * <ul>
+ *   <li>El JWT dura poco (15 min) y no se guarda: se firma con la clave privada del almacén de claves y se
+ *       verifica con la pública, así que cada petición se autentica sin consultar sesiones.</li>
+ *   <li>El refresh token dura 7 días, viaja en una cookie HttpOnly y en la BD solo se guarda su hash.
+ *       Cada uso lo rota; la rotación es una actualización condicional, de modo que si dos peticiones
+ *       usan el mismo token solo una lo consigue.</li>
+ *   <li>Los permisos no van en el JWT: el claim lleva los roles y {@link #loadRoleHierarchy} los expande
+ *       a autoridades recurso:acción, así un cambio en sql/auth.sql no obliga a reemitir tokens.</li>
+ * </ul>
  */
 @Service
 public class AuthenticationService {
@@ -53,30 +59,28 @@ public class AuthenticationService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final Duration tokenTTL;
+    private final Duration refreshTTL;
 
-    @Value("${auth.jwt.ttl:PT15M}")
-    private Duration tokenTTL;
-
-    @Value("${auth.refresh.ttl:P7D}")
-    private Duration refreshTTL;
-
-    @Autowired
-    public AuthenticationService(
-            AuthenticationManager authenticationManager,
-            KeyPair keyPair,
-            UserRepository userRepository,
-            RoleRepository roleRepository,
-            RefreshTokenRepository refreshTokenRepository
-    ) {
+    public AuthenticationService(AuthenticationManager authenticationManager, KeyPair keyPair,
+                                 UserRepository userRepository, RoleRepository roleRepository,
+                                 RefreshTokenRepository refreshTokenRepository,
+                                 @Value("${auth.jwt.ttl:PT15M}") Duration tokenTTL,
+                                 @Value("${auth.refresh.ttl:P7D}") Duration refreshTTL) {
         this.authenticationManager = authenticationManager;
         this.keyPair = keyPair;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.tokenTTL = tokenTTL;
+        this.refreshTTL = refreshTTL;
     }
 
-    // Solo se reintentan los fallos transitorios (p. ej. la BD no responde):
-    // unas credenciales incorrectas o una cuenta bloqueada fallan a la primera.
+    /**
+     * Comprueba usuario y contraseña (DaoAuthenticationProvider) y emite el JWT. Solo se reintentan los
+     * fallos transitorios, como una BD que no responde: unas credenciales incorrectas o una cuenta
+     * bloqueada fallan a la primera. El límite de concurrencia protege el hash de contraseñas, que es caro.
+     */
     @Retryable(
             excludes = {BadCredentialsException.class, AccountStatusException.class},
             maxRetries = 3,
@@ -87,10 +91,7 @@ public class AuthenticationService {
     )
     @ConcurrencyLimit(10)
     public User login(User user) throws AuthenticationException {
-        // 1. Spring Security valida el usuario y la contraseña (DaoAuthenticationProvider).
         Authentication auth = authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(user.userID(), user.password()));
-
-        // 2. Se recogen las autoridades (ROLE_USER, ROLE_ADMIN...) para el claim.
         List<String> roles = auth.getAuthorities()
                 .stream()
                 .filter(authority -> authority instanceof SimpleGrantedAuthority)
@@ -100,7 +101,6 @@ public class AuthenticationService {
         return issueToken(auth.getName(), roles);
     }
 
-    // Construye y firma el JWT (15 minutos por defecto).
     private User issueToken(String username, List<String> roles) {
         String token = Jwts.builder()
                 .subject(username)
@@ -111,11 +111,12 @@ public class AuthenticationService {
                 .signWith(keyPair.getPrivate())
                 .compact();
 
-        // El DTO transporta el token en el campo password; el controller
-        // lo copia a la cabecera Authorization y no lo serializa.
+        // El DTO lleva el token en el campo password (WRITE_ONLY, nunca se serializa) y el controlador
+        // lo copia a la cabecera Authorization.
         return new User(username, null, null, null, null, null, null, token, null, new HashSet<>(roles));
     }
 
+    /** Canjea un refresh token vigente por un JWT nuevo y lo rota. */
     @Transactional(rollbackFor = InvalidRefreshTokenException.class)
     public RefreshedSession refresh(String refreshToken) throws InvalidRefreshTokenException {
         String oldHash = hashRefreshToken(refreshToken);
@@ -126,7 +127,7 @@ public class AuthenticationService {
 
         String nextToken = UUID.randomUUID().toString();
         Instant now = Instant.now();
-        // Solo una petición puede cambiar el hash anterior, incluso entre instancias.
+        // UPDATE ... WHERE token_hash = viejo: solo una petición puede cambiarlo, aunque haya varias instancias.
         if (refreshTokenRepository.rotate(oldHash, hashRefreshToken(nextToken), now, now.plus(refreshTTL)) == 0) {
             throw new InvalidRefreshTokenException();
         }
@@ -148,15 +149,17 @@ public class AuthenticationService {
         return refreshTTL;
     }
 
-    // Cada inicio de sesión sustituye el refresh token anterior del usuario.
+    /** Cada inicio de sesión sustituye el refresh token anterior del usuario. */
     public String regenerateRefreshToken(User user) {
         String token = UUID.randomUUID().toString();
         refreshTokenRepository.saveForUser(user.userID(), hashRefreshToken(token), Instant.now().plus(refreshTTL));
         return token;
     }
 
-    // Logout: el usuario se identifica por el refresh token o, si no hay, por el
-    // JWT (que tiene que ser válido). Si no se puede identificar no hay nada que cerrar.
+    /**
+     * Cierra la sesión. El usuario se identifica por el refresh token o, si no lo hay, por un JWT válido;
+     * así el logout funciona aunque el JWT haya caducado. Si no se identifica, no hay nada que cerrar.
+     */
     public void logout(@Nullable String refreshToken, @Nullable String jwt) {
         if (refreshToken != null && !refreshToken.isBlank()
                 && refreshTokenRepository.deleteActiveToken(hashRefreshToken(refreshToken), Instant.now()) > 0) {
@@ -185,38 +188,35 @@ public class AuthenticationService {
         }
     }
 
+    /** Verifica la firma y la caducidad del JWT y devuelve el usuario, que tiene que seguir existiendo. */
     public User parseJWT(String token) throws JwtException {
-        // Verifica la firma con la clave pública y extrae el payload.
         Claims claims = Jwts.parser()
                 .verifyWith(keyPair.getPublic())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
 
-        String username = claims.getSubject();
-        var user = userRepository.findByUserID(username);
-
-        if (user.isPresent()) {
-            return User.from(user.get());
-        } else {
-            throw new UsernameNotFoundException("Username not found");
-        }
+        return userRepository.findByUserID(claims.getSubject())
+                .map(User::from)
+                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
     }
 
-    // Traduce las tablas role_hierarchy y role_permissions a la jerarquía
-    // que entiende Spring Security (ADMIN incluye USER, etc.).
+    /**
+     * Traduce role_hierarchy y role_permissions a la jerarquía de Spring Security: ROLE_ADMIN implica
+     * ROLE_USER y cada rol implica sus permisos recurso:acción, que son las autoridades de los @PreAuthorize.
+     */
     public RoleHierarchy loadRoleHierarchy() {
         RoleHierarchyImpl.Builder builder = RoleHierarchyImpl.withRolePrefix("");
 
         roleRepository.findAll().forEach(role -> {
             if (!role.getIncludes().isEmpty()) {
-                builder.role("ROLE_"+role.getRolename()).implies(
-                        role.getIncludes().stream().map(i -> "ROLE_"+i.getRolename()).toArray(String[]::new)
+                builder.role("ROLE_" + role.getRolename()).implies(
+                        role.getIncludes().stream().map(i -> "ROLE_" + i.getRolename()).toArray(String[]::new)
                 );
             }
             if (!role.getPermissions().isEmpty()) {
-                builder.role("ROLE_"+role.getRolename()).implies(
-                        role.getPermissions().stream().map(p -> p.getResource()+":"+p.getAction()).toArray(String[]::new)
+                builder.role("ROLE_" + role.getRolename()).implies(
+                        role.getPermissions().stream().map(p -> p.getResource() + ":" + p.getAction()).toArray(String[]::new)
                 );
             }
         });

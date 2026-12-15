@@ -18,15 +18,15 @@ import java.security.KeyStore;
 import java.security.PrivateKey;
 
 /**
- * Define los beans base de la autenticación:
- * - PasswordEncoder: codifica y valida contraseñas ({noop}, {bcrypt}...).
- * - AuthenticationManager: valida usuario/contraseña con UserDetailsService.
- * - KeyPair: par de claves RSA leído de keys.p12 para firmar y verificar JWT.
- *   El almacén se lee como stream, así que funciona tanto desde el classpath
- *   (también dentro del jar) como desde un fichero externo (file:/ruta/keys.p12).
+ * Beans base de la autenticación:
+ * - PasswordEncoder delegante: admite varios formatos de hash ({bcrypt}, {noop}...) por prefijo.
+ * - AuthenticationManager: valida usuario y contraseña contra UserDetailsService.
+ * - KeyPair para firmar y verificar los JWT, leído de un almacén PKCS12 (el algoritmo lo fija
+ *   el almacén: RSA, Ed25519...). Se lee como stream para que funcione igual desde el classpath
+ *   dentro del jar que desde un fichero externo (file:/ruta/keys.p12).
  */
 @Configuration
-@EnableResilientMethods // activa @Retryable y @ConcurrencyLimit de AuthenticationService.login
+@EnableResilientMethods // activa @Retryable y @ConcurrencyLimit en toda la aplicación (AuthenticationService.login y shade/OpenMeteoClient)
 public class AuthenticationConfiguration {
     @Value("${keystore.location:classpath:keys.p12}")
     private String ksLocation;
@@ -43,15 +43,14 @@ public class AuthenticationConfiguration {
     }
 
     @Bean
-	public AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
-		DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider(userDetailsService);
-		authenticationProvider.setPasswordEncoder(passwordEncoder);
-
-		return new ProviderManager(authenticationProvider);
-	}
+    public AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider(userDetailsService);
+        authenticationProvider.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(authenticationProvider);
+    }
 
     @Bean
-    public KeyPair jwtSignatureKeys(ResourceLoader resourceLoader){
+    public KeyPair jwtSignatureKeys(ResourceLoader resourceLoader) {
         try (InputStream keystore = resourceLoader.getResource(ksLocation).getInputStream()) {
             KeyStore ks = KeyStore.getInstance("PKCS12");
             ks.load(keystore, ksPassword.toCharArray());
@@ -59,7 +58,7 @@ public class AuthenticationConfiguration {
             if (ks.getCertificate(keyName) == null) {
                 throw new IllegalStateException("O almacén de claves non contén a clave '" + keyName + "'");
             }
-            return new KeyPair(ks.getCertificate(keyName).getPublicKey(), (PrivateKey)ks.getKey(keyName, keyPassword.toCharArray()));
+            return new KeyPair(ks.getCertificate(keyName).getPublicKey(), (PrivateKey) ks.getKey(keyName, keyPassword.toCharArray()));
         } catch (Exception e) {
             throw new IllegalStateException("Non se puido cargar o almacén de claves JWT de " + ksLocation, e);
         }

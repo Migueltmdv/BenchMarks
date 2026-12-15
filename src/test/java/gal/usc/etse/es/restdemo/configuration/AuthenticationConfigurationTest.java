@@ -13,8 +13,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * El almacén de claves debe leerse como stream: dentro del jar ejecutable el recurso
- * no es un fichero y ResourceUtils.getFile fallaba al arrancar con java -jar.
+ * Comprueba la carga del almacén de claves que firma los JWT. Debe leerse como stream:
+ * dentro del jar ejecutable el recurso no es un fichero y {@code ResourceUtils.getFile}
+ * fallaba al arrancar con {@code java -jar}.
  */
 class AuthenticationConfigurationTest {
 
@@ -30,7 +31,7 @@ class AuthenticationConfigurationTest {
     @Test
     void cargaOKeystoreDunRecursoQueNonEUnFicheiro() throws Exception {
         byte[] keystore = new ClassPathResource("keys.p12").getContentAsByteArray();
-        // Como un recurso dentro de un jar: getFile() lanza excepción, solo hay stream.
+        // Imita un recurso dentro de un jar: getFile() lanza excepción y solo hay stream.
         DefaultResourceLoader jarLikeLoader = new DefaultResourceLoader() {
             @Override
             public Resource getResource(String location) {

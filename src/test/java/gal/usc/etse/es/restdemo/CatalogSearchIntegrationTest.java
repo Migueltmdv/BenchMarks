@@ -4,12 +4,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
+import java.util.Locale;
+
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Comprueba la búsqueda por nombre de listas visibles (se filtra antes de paginar) y la
+ * paginación de las valoraciones del perfil de usuario.
+ */
 class CatalogSearchIntegrationTest extends IntegrationTest {
     @Test
     void searchesVisibleListsByNameBeforePagination() throws Exception {
@@ -19,16 +25,16 @@ class CatalogSearchIntegrationTest extends IntegrationTest {
         createList(bearer, baseName + " aberta", true);
         createList(bearer, baseName + " privada", false);
 
-        mvc.perform(get("/bench-lists/page").param("q", "  " + baseName.toUpperCase(java.util.Locale.ROOT) + "  ")
+        mvc.perform(get("/bench-lists/page").param("q", "  " + baseName.toUpperCase(Locale.ROOT) + "  ")
                         .param("size", "1").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].list.name").value(baseName + " aberta"));
+                .andExpect(jsonPath("$._embedded.lists[0].list.name").value(baseName + " aberta"));
         mvc.perform(get("/bench-lists/page").param("q", baseName).param("scope", "mine")
                         .param("size", "1").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(2))
-                .andExpect(jsonPath("$.content[0].list.name").value(baseName + " privada"));
+                .andExpect(jsonPath("$._embedded.lists[0].list.name").value(baseName + " privada"));
     }
 
     @Test
@@ -47,10 +53,10 @@ class CatalogSearchIntegrationTest extends IntegrationTest {
         mvc.perform(get("/users/{id}/reviews", userId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(7))
-                .andExpect(jsonPath("$.content[*].mark", contains(7, 6, 5, 4, 3)));
+                .andExpect(jsonPath("$._embedded.reviews[*].mark", contains(7, 6, 5, 4, 3)));
         mvc.perform(get("/users/{id}/reviews", userId).param("page", "1").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[*].mark", contains(2, 1)));
+                .andExpect(jsonPath("$._embedded.reviews[*].mark", contains(2, 1)));
         mvc.perform(get("/users/{id}/profile", userId).param("includeReviews", "false").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reviews").isEmpty());

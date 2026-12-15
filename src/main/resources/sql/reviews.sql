@@ -1,10 +1,7 @@
--- ============================================================
--- VALORACIONES DE EJEMPLO (tabla 'valoraciones').
--- (Las claves 'authors*' de demo_seed conservan el nombre antiguo del fichero.)
--- Cada fila referencia un usuario (reviewer_id), un banco (bench_id)
--- y una foto (photo_id), todos existentes en los scripts anteriores.
--- 'mark' debe estar entre 0 y 10; 'date' es la fecha de la reseña.
--- ============================================================
+-- Valoraciones de ejemplo (nota entera de 0 a 10). Las genera una consulta
+-- determinista: cada perfil de prueba visita varios bancos y cada visita toma un
+-- comentario de la lista; la primera valoración de cada banco lleva la foto con su
+-- mismo id. Las claves de demo_seed se llaman 'authors*' por el nombre antiguo del script.
 
 DO $$
 BEGIN
@@ -13,7 +10,8 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Retira solo las reseñas que siguen coincidiendo con los ejemplos anteriores.
+    -- Si la base de datos tiene la primera versión ('authors'), se borran sus
+    -- valoraciones de ejemplo, pero solo las que nadie ha modificado.
     IF EXISTS (SELECT 1 FROM demo_seed WHERE script = 'authors') THEN
         DELETE FROM valoraciones v
         USING (VALUES

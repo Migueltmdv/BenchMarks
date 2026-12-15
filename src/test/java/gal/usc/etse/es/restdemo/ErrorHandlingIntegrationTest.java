@@ -11,7 +11,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Errores de cliente: 400 (validación, JSON, parámetros), 404, 413, 415, siempre como ProblemDetail sin trazas. */
+/**
+ * Comprueba los errores de cliente (400 por validación, JSON o parámetros; 404 y 415):
+ * siempre se devuelven como {@code application/problem+json}, con mensajes legibles y sin trazas.
+ */
 class ErrorHandlingIntegrationTest extends IntegrationTest {
     private String token;
 
@@ -66,7 +69,7 @@ class ErrorHandlingIntegrationTest extends IntegrationTest {
                         .contentType(JSON_PATCH).content("[{\"op\":\"replace\",\"path\":\"/mark\",\"value\":99}]"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.mark").exists());
-        // Reemplazar un comentario que estaba a null funciona.
+        // Reemplazar un comentario que estaba a null también funciona.
         mvc.perform(patch("/valoraciones/" + id).header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(JSON_PATCH).content("[{\"op\":\"replace\",\"path\":\"/note\",\"value\":\"Ben\"}]"))
                 .andExpect(status().isOk())
@@ -83,13 +86,20 @@ class ErrorHandlingIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void altaDunBancoSenFotoResponde400() throws Exception {
-        for (String photo : new String[]{"", ",\"photo\":null", ",\"photo\":{}", ",\"photo\":{\"photoID\":null}"}) {
+    void altaDunBancoSenFotoResponde400ConErroDeCampo() throws Exception {
+        for (String photo : new String[]{"", ",\"photo\":null"}) {
             mvc.perform(post("/benches").header(HttpHeaders.AUTHORIZATION, token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"cords\":\"42.88,-8.54\",\"type\":\"Pedra\"" + photo + "}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.detail").value("Engade unha foto para dar de alta o banco"));
+                    .andExpect(jsonPath("$.errors.photo").value("Engade unha foto para dar de alta o banco"));
+        }
+        for (String photo : new String[]{",\"photo\":{}", ",\"photo\":{\"photoID\":null}"}) {
+            mvc.perform(post("/benches").header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"cords\":\"42.88,-8.54\",\"type\":\"Pedra\"" + photo + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors['photo.photoID']").exists());
         }
     }
 

@@ -1,3 +1,6 @@
+-- Listas de ejemplo (una pública y una privada por perfil) con sus bancos, y las
+-- listas públicas que otros perfiles han guardado. Una lista solo se crea si su
+-- propietario no tiene ya otra con el mismo nombre.
 DO $$
 DECLARE
     old_list_ids bigint[];
@@ -7,6 +10,8 @@ BEGIN
         RETURN;
     END IF;
 
+    -- Las cuatro listas de la primera versión ('bench-lists') eran de 'user' y 'admin';
+    -- se sustituyen por las de los perfiles de ejemplo.
     IF EXISTS (SELECT 1 FROM demo_seed WHERE script = 'bench-lists') THEN
         SELECT array_agg(id) INTO old_list_ids
         FROM bench_lists
@@ -117,5 +122,30 @@ BEGIN
     JOIN users u ON u.user_id = s.user_id
     JOIN created c ON c.owner_id = s.owner_id AND c.name = s.name
     WHERE c.is_public AND u.user_id <> c.owner_id;
+END;
+$$^^^
+
+-- Colaboradores: algunos perfiles pueden añadir y quitar bancos en listas de otros.
+DO $$
+BEGIN
+    INSERT INTO demo_seed(script) VALUES ('bench-list-members-v1') ON CONFLICT DO NOTHING;
+    IF NOT FOUND THEN
+        RETURN;
+    END IF;
+
+    WITH members(owner_id, name, user_id) AS (
+        VALUES
+            ('alba.souto', 'Ideas para o domingo', 'xoel.varela'),
+            ('alba.souto', 'Ideas para o domingo', 'iria.pazos'),
+            ('xoel.varela', 'Paradas polos paseos do norte', 'breixo.costa'),
+            ('noa.rei', 'Para probar con bo tempo', 'alba.souto')
+    )
+    INSERT INTO bench_list_members(list_id, user_id)
+    SELECT l.id, u.user_id
+    FROM members m
+    JOIN bench_lists l ON l.owner_id = m.owner_id AND l.name = m.name
+    JOIN users u ON u.user_id = m.user_id
+    WHERE u.user_id <> l.owner_id
+      AND NOT EXISTS (SELECT 1 FROM bench_list_members x WHERE x.list_id = l.id AND x.user_id = u.user_id);
 END;
 $$^^^

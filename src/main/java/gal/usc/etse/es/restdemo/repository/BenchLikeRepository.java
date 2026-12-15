@@ -11,9 +11,16 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * «Me gusta» de los usuarios a los bancos. Dar y quitar un «me gusta» son consultas nativas
+ * idempotentes que devuelven las filas afectadas: el servicio solo actualiza el contador
+ * {@code benches.likes} cuando el resultado es 1, así que repetir la petición no lo descuadra.
+ */
 @Repository
 @NullMarked
 public interface BenchLikeRepository extends JpaRepository<BenchLike, Long> {
+
+    /** Devuelve 1 si se ha insertado y 0 si ya existía; la restricción única (bench_id, user_id) evita duplicados. */
     @Modifying
     @Query(value = """
             insert into bench_likes(bench_id, user_id) values (:benchId, :userId)
@@ -21,7 +28,7 @@ public interface BenchLikeRepository extends JpaRepository<BenchLike, Long> {
             """, nativeQuery = true)
     int register(@Param("benchId") Long benchId, @Param("userId") String userId);
 
-    // Quita el like del usuario; devuelve 1 si existía y 0 si no (operación idempotente).
+    /** Devuelve 1 si existía y 0 si no. */
     @Modifying
     @Query(value = "delete from bench_likes where bench_id = :benchId and user_id = :userId", nativeQuery = true)
     int unregister(@Param("benchId") Long benchId, @Param("userId") String userId);
@@ -29,12 +36,14 @@ public interface BenchLikeRepository extends JpaRepository<BenchLike, Long> {
     @Query("select vote.bench.benchID from BenchLike vote where vote.user.userID = :userId")
     List<Long> findBenchIdsByUser(@Param("userId") String userId);
 
+    /** El {@code join fetch} trae la foto de cada banco en la misma consulta (evita N+1). */
     @Query("""
             select bench from BenchLike vote join vote.bench bench left join fetch bench.photo
             where vote.user.userID = :userId order by vote.benchLikeID desc
             """)
     List<Bench> findBenchesByUser(@Param("userId") String userId);
 
+    /** Al borrar una cuenta, quita sus «me gusta» y descuenta cada uno del contador de su banco en una sola sentencia. */
     @Modifying
     @Query(value = """
             with removed as (delete from bench_likes where user_id = :userId returning bench_id)

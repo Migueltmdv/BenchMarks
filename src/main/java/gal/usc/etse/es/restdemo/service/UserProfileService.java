@@ -24,10 +24,19 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Perfiles públicos, búsqueda de personas y fotos de perfil. Todo lo que devuelve es público: los
+ * resúmenes salen de una proyección (UserSummary) que no incluye la fecha de nacimiento.
+ * <p>
+ * La foto de perfil se valida leyéndola con ImageIO (formato real y dimensiones), no por la extensión
+ * ni por el Content-Type que declara el cliente.
+ */
 @Service
+@Transactional(readOnly = true)
 public class UserProfileService {
     private static final long MAX_AVATAR_BYTES = 2L * 1024 * 1024;
     private static final int MAX_AVATAR_DIMENSION = 2048;
+
     private final UserRepository users;
     private final UserAvatarRepository avatars;
     private final ValoracionRepository reviews;
@@ -43,17 +52,15 @@ public class UserProfileService {
         this.likes = likes;
     }
 
-    @Transactional(readOnly = true)
     public Page<UserSummary> search(String text, int page, int size) {
         return users.searchProfiles(text.strip(), PageRequest.of(page, size));
     }
 
-    @Transactional(readOnly = true)
     public UserSummary summary(String userId) {
         return users.findSummary(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario non atopado"));
     }
 
-    @Transactional(readOnly = true)
+    /** Con includeReviews=false la web carga las valoraciones aparte, paginadas con {@link #reviews}. */
     public UserProfile get(String userId, String viewerId, boolean includeReviews) {
         UserSummary summary = summary(userId);
         List<UserProfile.Review> userReviews = includeReviews
@@ -63,21 +70,20 @@ public class UserProfileService {
                 likes.findBenchesByUser(userId).stream().map(Bench::from).toList());
     }
 
-    @Transactional(readOnly = true)
     public Page<UserProfile.Review> reviews(String userId, int page) {
         if (!users.existsById(userId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario non atopado");
         return reviews.findByReviewer_UserIDOrderByDateDescReviewIdDesc(userId, PageRequest.of(page, 5))
                 .map(UserProfile.Review::from);
     }
 
-    @Transactional(readOnly = true)
     public UserAvatar getAvatar(String userId) {
         return avatars.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Foto non atopada"));
     }
 
     @Transactional
     public void uploadAvatar(String userId, MultipartFile file) {
-        summary(userId);
+        summary(userId); // 404 si la cuenta no existe
+
         if (file.isEmpty() || file.getSize() > MAX_AVATAR_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolle unha foto de ata 2 MB");
         }
@@ -111,6 +117,7 @@ public class UserProfileService {
                 if (reader.getWidth(0) > MAX_AVATAR_DIMENSION || reader.getHeight(0) > MAX_AVATAR_DIMENSION) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tamaño máximo da foto: 2048 × 2048 píxeles");
                 }
+                // Decodifica la imagen entera (ya acotada en tamaño) para rechazar ficheros truncados o corruptos.
                 reader.read(0);
                 return mediaType;
             } finally {

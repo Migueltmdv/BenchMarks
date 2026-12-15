@@ -1,32 +1,33 @@
 package gal.usc.etse.es.restdemo.model.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
+import org.springframework.hateoas.server.core.Relation;
 
 /**
- * DTO con los metadatos de una foto.
- * No incluye la imagen (imageData): el binario se descarga aparte
- * desde /photos/{id}/image.
+ * Metadatos de una foto. La imagen no va aquí: se descarga aparte en /photos/{id}/image.
+ * resolution, size y uploader los calcula el servidor al subirla, así que son de solo lectura.
+ * Cuando un banco o una valoración referencian una foto basta con su photoID (grupo Reference).
  */
+@Schema(description = "Metadatos dunha foto (a imaxe descárgase en /photos/{id}/image)")
+@Relation(itemRelation = "photo", collectionRelation = "photos")
 public record Photo (
+        @NotNull(message = "Indica o photoID dunha foto subida antes con POST /photos", groups = Reference.class)
         @Schema(example = "1")
         Long photoID,
 
-        @NotBlank(message = "A resolución é obrigatoria")
-        @Size(max = 20, message = "A resolución admite ata 20 caracteres")
-        @Schema(example = "1920x1080")
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY, example = "1920x1080")
         String resolution,
 
-        @NotNull(message = "O tamaño é obrigatorio")
-        @PositiveOrZero(message = "O tamaño non pode ser negativo")
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "Tamaño en bytes")
         Long size,
 
         @Schema(accessMode = Schema.AccessMode.READ_ONLY, description = "Usuario que subiu a foto")
         String uploader
 ) {
+    /** Grupo de validación para cuando la foto solo se referencia por su id. */
+    public interface Reference {}
+
     public static Photo from(gal.usc.etse.es.restdemo.model.entity.Photo photo) {
         if (photo == null) return null;
         return new Photo(

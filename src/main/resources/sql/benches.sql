@@ -1,9 +1,7 @@
--- ============================================================
--- BANCOS DE EJEMPLO (tabla 'benches').
--- (La clave 'books' de demo_seed conserva el nombre antiguo del fichero para no resembrar.)
--- 'cords' es "latitud,longitud" y 'likes' es el contador de "me gusta".
--- No se asigna photo_id: estos bancos usan la imagen de fallback del frontend.
--- ============================================================
+-- Veinte bancos de ejemplo repartidos por España. 'cords' es "latitud,longitud" y
+-- 'likes' el contador inicial de «me gusta». La clave de demo_seed es 'books', el
+-- nombre antiguo del script, para no volver a sembrar bases de datos existentes. Como
+-- los ids se insertan a mano, al final se avanza la secuencia de bench_id.
 
 DO $$
 BEGIN
@@ -35,11 +33,25 @@ BEGIN
     (20, '40.6350,-3.1670', 'Concrete', 1)
     ON CONFLICT DO NOTHING;
 
-
-    -- Avanza la secuencia para que los POST no choquen con los IDs insertados a mano.
     PERFORM setval(pg_get_serial_sequence('benches', 'bench_id'), GREATEST(
         (SELECT MAX(bench_id) FROM benches),
         pg_sequence_last_value(pg_get_serial_sequence('benches', 'bench_id')::regclass)
     ));
+END;
+$$^^^
+
+-- Al añadir la columna created_at todas las filas recibieron el mismo now(). Este
+-- bloque reparte las fechas en orden de bench_id, un minuto entre bancos, para que
+-- ordenar por más recientes (sort=-createdAt) respete el orden de alta.
+DO $$
+BEGIN
+    INSERT INTO demo_seed(script) VALUES ('benches-created-at-v1') ON CONFLICT DO NOTHING;
+    IF NOT FOUND THEN
+        RETURN;
+    END IF;
+
+    UPDATE benches b
+    SET created_at = now() - (last.max_id - b.bench_id + 1) * INTERVAL '1 minute'
+    FROM (SELECT MAX(bench_id) AS max_id FROM benches) last;
 END;
 $$^^^

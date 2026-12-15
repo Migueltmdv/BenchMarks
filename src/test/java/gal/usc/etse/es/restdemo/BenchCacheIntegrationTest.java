@@ -1,5 +1,6 @@
 package gal.usc.etse.es.restdemo;
 
+import gal.usc.etse.es.restdemo.model.dto.BenchFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
@@ -25,6 +26,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Comprueba la caché HTTP y la caché interna del catálogo de bancos: el detalle se revalida
+ * con {@code ETag} y las escrituras (like, borrado) invalidan las entradas de las cachés
+ * {@code BENCH_DETAILS} y {@code BENCH_CATALOG}. Además de las respuestas, se consulta el
+ * {@link CacheManager} para comprobar que las entradas se eliminan de verdad.
+ */
 class BenchCacheIntegrationTest extends IntegrationTest {
     @Autowired
     private CacheManager caches;
@@ -53,18 +60,19 @@ class BenchCacheIntegrationTest extends IntegrationTest {
                         .header(HttpHeaders.IF_NONE_MATCH, etag))
                 .andExpect(status().isNotModified())
                 .andExpect(content().string(""));
+        // El detalle es público: un visitante sin sesión también revalida con el mismo ETag.
         mvc.perform(get("/benches/{id}", id).header(HttpHeaders.IF_NONE_MATCH, etag))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isNotModified());
 
         mvc.perform(get("/benches").param("sort", "-benchID").param("size", "1")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].benchID").value(id))
-                .andExpect(jsonPath("$.content[0].likes").value(0));
+                .andExpect(jsonPath("$._embedded.benches[0].benchID").value(id))
+                .andExpect(jsonPath("$._embedded.benches[0].likes").value(0));
 
         var details = requireNonNull(caches.getCache(BENCH_DETAILS));
         var catalog = requireNonNull(caches.getCache(BENCH_CATALOG));
-        var pageKey = new SimpleKey(null, null, PageRequest.of(0, 1, Sort.by(Sort.Order.desc("benchID"))));
+        var pageKey = new SimpleKey(new BenchFilter(null, null, null, 1, null), PageRequest.of(0, 1, Sort.by(Sort.Order.desc("benchID"))));
         assertNotNull(details.get(id));
         assertNotNull(catalog.get(pageKey));
 
@@ -81,8 +89,8 @@ class BenchCacheIntegrationTest extends IntegrationTest {
         mvc.perform(get("/benches").param("sort", "-benchID").param("size", "1")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].benchID").value(id))
-                .andExpect(jsonPath("$.content[0].likes").value(1));
+                .andExpect(jsonPath("$._embedded.benches[0].benchID").value(id))
+                .andExpect(jsonPath("$._embedded.benches[0].likes").value(1));
 
         mvc.perform(delete("/benches/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNoContent());

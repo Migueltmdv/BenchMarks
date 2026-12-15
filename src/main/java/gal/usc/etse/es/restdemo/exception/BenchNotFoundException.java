@@ -1,11 +1,17 @@
 package gal.usc.etse.es.restdemo.exception;
 
 /**
- * Excepción de negocio: el banco solicitado no existe.
- * Guarda el id para que ErrorController construya el mensaje de error.
+ * El banco pedido no existe (404). Solo guarda el id: ErrorController redacta el mensaje para el
+ * cliente, así que las capas inferiores no deciden el texto de la respuesta.
  */
 public class BenchNotFoundException extends Exception {
     private final Long id;
-    public BenchNotFoundException(Long id) { this.id = id; }
-    public Long getId() { return id; }
+
+    public BenchNotFoundException(Long id) {
+        this.id = id;
+    }
+
+    public Long getId() {
+        return id;
+    }
 }

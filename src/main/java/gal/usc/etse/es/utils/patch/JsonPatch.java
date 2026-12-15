@@ -6,14 +6,28 @@ import tools.jackson.core.JsonPointer;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Set;
 
 /**
- * Implementación de JSON Patch (RFC 6902) sobre JsonNode.
- * Aplica en orden las operaciones y devuelve
- * el documento modificado.
+ * JSON Patch (RFC 6902) sobre {@link JsonNode}. Los servicios convierten el recurso en JSON, le aplican
+ * el parche y validan el resultado antes de guardarlo, así que un parche nunca escribe directamente en
+ * la entidad. Las operaciones se aplican en orden y cualquier fallo interrumpe todo el parche.
  */
 public class JsonPatch {
-    // Aplica todas las operaciones en orden y devuelve el documento resultante.
+
+    /**
+     * Aplica el parche solo si todas las rutas que modifica están en {@code writablePaths}
+     * (por ejemplo {@code /type} o {@code /photo/photoID}). Las rutas que calcula el servidor
+     * (identificadores, contadores, propietario) quedan fuera de la lista y responden 422.
+     * La comprobación se hace antes de aplicar nada, para no dejar el documento a medias.
+     */
+    public static JsonNode apply(List<JsonPatchOperation> patchOperations, JsonNode rootDocument, Set<String> writablePaths)
+            throws JsonPatchFailedException {
+        JsonPatchUtil.requireWritablePaths(patchOperations, writablePaths);
+        return apply(patchOperations, rootDocument);
+    }
+
+    /** Aplica las operaciones sin restringir las rutas. */
     public static JsonNode apply(List<JsonPatchOperation> patchOperations, JsonNode rootDocument) throws JsonPatchFailedException {
         for (JsonPatchOperation instruction : patchOperations) {
             if (instruction == null || instruction.operation() == null || instruction.path() == null) {
@@ -31,6 +45,7 @@ public class JsonPatch {
         return rootDocument;
     }
 
+    /** Los números se comparan por valor, de modo que {@code 7} y {@code 7.0} se consideran iguales. */
     private static JsonNode test(JsonPointer path, JsonNode expected, JsonNode document) {
         JsonNode actual = document.at(path);
         if (expected == null || actual.isMissingNode() || !actual.equals((left, right) -> {
@@ -52,6 +67,7 @@ public class JsonPatch {
         return JsonPatchUtil.put(JsonPatchUtil.at(document, from).deepCopy(), path, document);
     }
 
+    /** Un nodo no se puede mover dentro de sí mismo (RFC 6902, sección 4.4). */
     public static JsonNode move(JsonPointer path, JsonPointer from, JsonNode document) throws JsonPatchFailedException {
         JsonNode value = JsonPatchUtil.at(document, from);
         if (from.equals(path)) {
@@ -67,6 +83,7 @@ public class JsonPatch {
         return JsonPatchUtil.remove(path, document);
     }
 
+    /** A diferencia de {@code add}, la ruta tiene que existir. */
     public static JsonNode replace(JsonPointer path, JsonNode value, JsonNode document) throws JsonPatchFailedException {
         JsonPatchUtil.at(document, path);
         return JsonPatchUtil.put(value, path, JsonPatchUtil.remove(path, document));

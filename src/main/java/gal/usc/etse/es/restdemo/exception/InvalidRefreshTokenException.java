@@ -1,7 +1,8 @@
 package gal.usc.etse.es.restdemo.exception;
 
 /**
- * Excepción de negocio: el refresh token no existe o ya caducó.
+ * El refresh token falta, no existe, ha caducado o ya se ha rotado. En todos los casos la respuesta
+ * es la misma: 401 y el cliente debe volver a iniciar sesión.
  */
 public class InvalidRefreshTokenException extends Exception {
     public InvalidRefreshTokenException() {

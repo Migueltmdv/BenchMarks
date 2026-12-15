@@ -1,6 +1,6 @@
 package gal.usc.etse.es.restdemo.filter;
 
-import gal.usc.etse.es.restdemo.controller.ErrorController;
+import gal.usc.etse.es.restdemo.controller.ProblemDetails;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -14,7 +14,6 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -26,22 +25,22 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.URI;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Rechaza con 413 las peticiones cuyo cuerpo supera el límite.
- * - Si hay Content-Length, se comprueba antes de leer, como antes.
- * - Si no lo hay (Transfer-Encoding: chunked), se lee el cuerpo de verdad hasta
- *   el límite y se rechaza en cuanto se supera; así no se puede eludir el
- *   límite omitiendo la cabecera.
- * - Los cuerpos multipart y de formulario se dejan al contenedor/Spring, que ya
- *   tienen sus propios límites (spring.servlet.multipart.*), porque su parser
- *   necesita leer el stream original.
- * Protege sobre todo POST /photos, que recibe la imagen en Base64 dentro de un
- * JSON y no está cubierto por los límites de multipart.
+ * Rechaza con 413 las peticiones cuyo cuerpo supera benchmarks.max-request-size.
+ * - Con Content-Length se rechaza antes de leer nada.
+ * - Sin él (Transfer-Encoding: chunked) se lee el cuerpo hasta el límite y se corta en cuanto
+ *   se supera; así no basta con omitir la cabecera para saltarse el límite. El cuerpo leído se
+ *   vuelve a ofrecer a Spring MVC con CachedBodyRequest.
+ * - Multipart y formularios se dejan al contenedor y a Spring (spring.servlet.multipart.*), que
+ *   tienen sus propios límites y necesitan leer el stream original.
+ * Protege sobre todo POST /photos, que recibe la imagen en Base64 dentro de un JSON y no está
+ * cubierto por los límites de multipart.
+ * El orden alto hace que se ejecute antes que la cadena de Spring Security y que cualquier
+ * componente que lea el cuerpo.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
@@ -112,15 +111,11 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     }
 
     private void reject(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ProblemDetail problem = ErrorController.problem(HttpStatus.CONTENT_TOO_LARGE, "too-large",
-                "A petición é demasiado grande (máximo " + (maxBytes / (1024 * 1024)) + " MB)");
-        problem.setInstance(URI.create(request.getRequestURI()));
-        response.setStatus(HttpStatus.CONTENT_TOO_LARGE.value());
-        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        mapper.writeValue(response.getOutputStream(), problem);
+        ProblemDetails.write(request, response, mapper, ProblemDetails.of(HttpStatus.CONTENT_TOO_LARGE, "too-large",
+                "A petición é demasiado grande (máximo " + (maxBytes / (1024 * 1024)) + " MB)"));
     }
 
-    // El cuerpo leído se guarda para que Spring MVC pueda volver a leerlo.
+    // Petición con el cuerpo ya leído en memoria, para que Spring MVC pueda volver a leerlo.
     private static final class CachedBodyRequest extends HttpServletRequestWrapper {
         private final byte[] body;
 

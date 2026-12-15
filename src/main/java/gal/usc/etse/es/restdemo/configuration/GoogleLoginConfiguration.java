@@ -17,6 +17,17 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Inicio de sesión con Google (OIDC). Solo se activa con benchmarks.google.enabled=true.
+ * <p>
+ * Spring Security hace el intercambio OAuth2 con Google y verifica el ID token. Al volver, en vez
+ * de iniciar una sesión de Spring, se guarda en la HttpSession el identificador estable de Google
+ * ({@code sub}) durante 10 minutos junto con un flowToken aleatorio, y se redirige a la web.
+ * La web termina el flujo enviando ese flowToken a AuthenticationController: POST
+ * /auth/google/complete emite el JWT propio de BenchMarks y POST /auth/google/link vincula Google
+ * a la cuenta del JWT actual. Es el único uso de la sesión; el resto de la API sigue sin estado.
+ * SecurityConfiguration llama a {@link #configure(HttpSecurity)}.
+ */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "benchmarks.google.enabled", havingValue = "true")
 public class GoogleLoginConfiguration {
@@ -43,6 +54,7 @@ public class GoogleLoginConfiguration {
                 }));
     }
 
+    // changeSessionId evita la fijación de sesión: el identificador que existía antes del login no sirve después.
     static void rememberVerifiedLogin(HttpServletRequest request, String subject) {
         HttpSession session = request.getSession(true);
         request.changeSessionId();
@@ -51,6 +63,7 @@ public class GoogleLoginConfiguration {
                 Instant.now().plus(PENDING_TTL)));
     }
 
+    /** Inicio con Google verificado y aún vigente; si caducó, se borra de la sesión. */
     public static Optional<VerifiedLogin> pending(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null && session.getAttribute(PENDING_LOGIN) instanceof VerifiedLogin login) {

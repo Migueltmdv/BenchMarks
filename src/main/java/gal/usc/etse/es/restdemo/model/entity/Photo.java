@@ -7,13 +7,12 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 /**
- * Entidad de foto (tabla 'photos').
- * Guarda los metadatos y la imagen binaria en la columna 'image_data' (bytea).
- * El binario no se serializa a JSON: se sirve mediante /photos/{id}/image.
+ * Metadatos de una foto (tabla 'photos').
+ * Los bytes están en la columna image_data de la misma tabla, pero se mapean aparte en PhotoImage:
+ * así cargar un banco, una valoración o un listado nunca trae la imagen.
  */
 @Entity
 @Table(name = "photos")
-@SuppressWarnings("unused")
 public class Photo {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,49 +30,25 @@ public class Photo {
     @Column(name = "content_type")
     private String contentType;
 
-    // Bytes reales de la imagen. No se envía en el JSON: se sirve aparte
-    // mediante GET /photos/{id}/image.
-    @Column(name = "image_data", columnDefinition = "bytea")
-    private byte[] imageData;
-
-    // Usuario que subió la foto: solo él (o un ADMIN) puede modificarla o borrarla.
+    // Quien subió la foto: solo él (o un ADMIN) puede borrarla o usarla en un banco o una valoración.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "uploader_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private User uploader;
 
-    public static Photo from(gal.usc.etse.es.restdemo.model.dto.Photo photoDTO) {
-        if (photoDTO == null) return null;
-        return new Photo(
-                photoDTO.photoID(),
-                photoDTO.resolution(),
-                photoDTO.size()
-        );
-    }
+    protected Photo() {}
 
-    public Photo() {}
-
-    public Photo(Long photoID, String resolution, Long size) {
-        this.photoID = photoID;
+    /** Foto recién subida: los metadatos se calculan de los bytes (PhotoService). */
+    public Photo(String resolution, long size, String contentType, User uploader) {
         this.resolution = resolution;
         this.size = size;
+        this.contentType = contentType;
+        this.uploader = uploader;
     }
 
     public Long getPhotoID() { return photoID; }
-    public Photo setPhotoID(Long photoID) { this.photoID = photoID; return this; }
-
     public String getResolution() { return resolution; }
-    public Photo setResolution(String resolution) { this.resolution = resolution; return this; }
-
     public Long getSize() { return size; }
-    public Photo setSize(Long size) { this.size = size; return this; }
-
     public String getContentType() { return contentType; }
-    public Photo setContentType(String contentType) { this.contentType = contentType; return this; }
-
-    public byte[] getImageData() { return imageData; }
-    public Photo setImageData(byte[] imageData) { this.imageData = imageData; return this; }
-
     public User getUploader() { return uploader; }
-    public Photo setUploader(User uploader) { this.uploader = uploader; return this; }
 }
