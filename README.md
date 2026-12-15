@@ -40,9 +40,11 @@ Usuarios de prueba, todos con la contraseña `1234`:
 - `user` (rol USER) y `admin` (rol ADMIN).
 - 16 perfiles con valoraciones, favoritos y listas, como `alba.souto`, `xoel.varela` o `iria.pazos`.
 
-Con la aplicación arrancada una vez, `bash scripts/seed-bench-photos.sh` añade 160 bancos más con fotos JPEG (16
-imágenes del catálogo repartidas por diez zonas de Galicia, con coordenadas de demostración). Ejecutarlo de nuevo no
-crea duplicados.
+Con la aplicación inicializada, ejecuta `bash scripts/seed-bench-photos.sh` para completar el catálogo local a
+200 bancos con una foto distinta por banco. El script también actualiza las cargas anteriores con fotos repetidas y
+añade 16 perfiles de prueba (por ejemplo, `uxia.casal`), 15 valoraciones y dos listas por perfil. Volver a ejecutarlo
+no duplica los datos. Las fotos y las coordenadas son ilustrativas. La página de [créditos de las fotos](src/main/resources/static/bench-photo-credits.html)
+recoge la autoría, la licencia y el enlace a cada imagen original.
 
 ### Opcional: Google Maps
 
